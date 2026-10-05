@@ -32,25 +32,7 @@ final class FixInPlaceController {
             logger.log("FixInPlace: captured \(context.text.count) chars via AX")
             start(text: context.text, targetPID: targetPID) { [weak self] corrected in
                 guard let self else { return false }
-                if let app = NSRunningApplication(processIdentifier: targetPID) {
-                    app.activate()
-                }
-                let ok = self.probe.replaceSelection(context: context, corrected: corrected)
-                if ok {
-                    self.logger.log("FixInPlace: AX write succeeded")
-                    return true
-                }
-                // AX capture worked but the write was refused (apps whose
-                // text fields are read-only via AX: several Electron and
-                // browser surfaces). Fall back to pasting over the
-                // selection — but only if the selection is still exactly
-                // the text we checked.
-                self.logger.log("FixInPlace: AX write FAILED — trying clipboard fallback")
-                guard let current = self.probe.captureSelectionContext(), current.text == context.text else {
-                    self.logger.log("FixInPlace: clipboard fallback skipped — selection changed")
-                    return false
-                }
-                return self.pasteOver(corrected: corrected, targetPID: targetPID)
+                return await self.applyAX(context: context, corrected: corrected, targetPID: targetPID)
             }
             return
         }
@@ -65,12 +47,12 @@ final class FixInPlaceController {
             }
             self.logger.log("FixInPlace: captured \(copied.count) chars via clipboard")
             self.start(text: copied, targetPID: targetPID) { [weak self] corrected in
-                self?.pasteOver(corrected: corrected, targetPID: targetPID) ?? false
+                await MainActor.run { self?.pasteOver(corrected: corrected, targetPID: targetPID) ?? false }
             }
         }
     }
 
-    private func start(text: String, targetPID: pid_t, apply: @escaping (String) -> Bool) {
+    private func start(text: String, targetPID: pid_t, apply: @escaping (String) async -> Bool) {
         running = true
         hud.show("Polisher: checking…")
         let settings = PolisherSettings.shared
@@ -165,11 +147,11 @@ final class FixInPlaceController {
                 }
 
                 let fixCount = spans.count
+                let appliedMessage = skippedCount > 0
+                    ? "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓ (\(skippedCount) skipped)"
+                    : "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓"
+                let ok = await apply(corrected)
                 await MainActor.run {
-                    let ok = apply(corrected)
-                    let appliedMessage = skippedCount > 0
-                        ? "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓ (\(skippedCount) skipped)"
-                        : "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓"
                     self.hud.show(ok ? appliedMessage : "Couldn't apply — text changed or app refused the write", seconds: 3.5)
                     self.running = false
                 }
@@ -201,6 +183,81 @@ final class FixInPlaceController {
             }
         }
         return false
+    }
+
+    /// AX-path apply, async by design: writing reliably is a sequence
+    /// (bring the target app forward → let activation settle → capture a
+    /// FRESH selection context → write → verify), and the old synchronous
+    /// version raced every one of those steps, which is why the same
+    /// correction intermittently failed with "app refused the write"
+    /// and intermittently succeeded. The context captured before the
+    /// model ran is only used to confirm the selection text is unchanged.
+    private func applyAX(context: AXProbeEngine.SelectionContext, corrected: String, targetPID: pid_t) async -> Bool {
+        await MainActor.run {
+            if let app = NSRunningApplication(processIdentifier: targetPID) {
+                app.activate()
+            }
+        }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+
+        let fresh = await MainActor.run { self.probe.captureSelectionContext() }
+        guard let fresh, fresh.text == context.text else {
+            logger.log("FixInPlace apply: fresh selection capture failed or selection text changed")
+            return false
+        }
+
+        let ok = await MainActor.run { self.probe.replaceSelection(context: fresh, corrected: corrected) }
+        if ok {
+            logger.log("FixInPlace apply: AX write succeeded")
+            return true
+        }
+        logger.log("FixInPlace apply: AX write refused — paste fallback with verification")
+        return await pasteOverAndVerify(corrected: corrected, targetPID: targetPID, context: fresh)
+    }
+
+    /// Paste fallback for AX-refusing apps, with read-back verification:
+    /// the HUD only claims success when the field actually holds the
+    /// corrected text afterwards (or the pasted text is still selected).
+    private func pasteOverAndVerify(corrected: String, targetPID: pid_t, context: AXProbeEngine.SelectionContext) async -> Bool {
+        let expected = (context.value as NSString).replacingCharacters(
+            in: NSRange(location: context.range.location, length: context.range.length),
+            with: corrected)
+
+        let savedClipboard: String? = await MainActor.run {
+            let pasteboard = NSPasteboard.general
+            let saved = pasteboard.string(forType: .string)
+            pasteboard.clearContents()
+            pasteboard.setString(corrected, forType: .string)
+            if let app = NSRunningApplication(processIdentifier: targetPID) {
+                app.activate()
+            }
+            return saved
+        }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+
+        await MainActor.run {
+            let source = CGEventSource(stateID: .hidSystemState)
+            let down = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true) // 'v'
+            let up = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false)
+            down?.flags = .maskCommand
+            up?.flags = .maskCommand
+            down?.post(tap: .cghidEventTap)
+            up?.post(tap: .cghidEventTap)
+        }
+        try? await Task.sleep(nanoseconds: 600_000_000)
+
+        let verified = await MainActor.run {
+            self.probe.currentValue(for: context) == expected || self.probe.selectedTextViaAX() == corrected
+        }
+        await MainActor.run {
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            if let savedClipboard { pasteboard.setString(savedClipboard, forType: .string) }
+        }
+        if !verified {
+            logger.log("FixInPlace apply: paste fallback could not be verified")
+        }
+        return verified
     }
 
     /// Clipboard-path apply: put the corrected text on the pasteboard,

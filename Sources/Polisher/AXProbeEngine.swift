@@ -415,6 +415,12 @@ final class AXProbeEngine {
         return SelectionContext(element: focused, value: value, range: clamped, text: selected)
     }
 
+    /// The element's current full AX value, for post-write verification
+    /// by callers that applied text through a non-AX path (paste).
+    func currentValue(for context: SelectionContext) -> String? {
+        stringAttribute(context.element, kAXValueAttribute)
+    }
+
     /// Replace the captured selection with `corrected`, verifying against
     /// the live text first. Returns false (and writes nothing via AX) when
     /// the selection itself changed since capture or verification fails;
@@ -427,17 +433,25 @@ final class AXProbeEngine {
 
         // The whole field does not have to be byte-identical to capture
         // time: host apps normalize text outside the selection while the
-        // model runs (trailing newlines, smart substitutions). What must
-        // still match is the selection itself — same range, same text.
+        // model runs (trailing newlines, smart substitutions), and text
+        // inserted before the selection shifts its range. What must
+        // still match is the selected text itself; when it does, write
+        // against the LIVE range/value instead of the captured ones.
         var baseValue = context.value
+        var effectiveRange = context.range
         if initialLive != context.value {
             let liveRange = rangeAttribute(context.element, kAXSelectedTextRangeAttribute)
             let liveSelected = stringAttribute(context.element, kAXSelectedTextAttribute)
-            guard liveRange == context.range, liveSelected == context.text else {
+            guard let liveRange, liveSelected == context.text else {
                 logger.log("FixInPlace write: selection changed since capture (range \(String(describing: liveRange)) vs \(context.range))")
                 return false
             }
-            logger.log("FixInPlace write: field changed outside the selection; proceeding against live value")
+            if liveRange != context.range {
+                logger.log("FixInPlace write: selection moved \(context.range) -> \(liveRange); using live range")
+            } else {
+                logger.log("FixInPlace write: field changed outside the selection; proceeding against live value")
+            }
+            effectiveRange = liveRange
             baseValue = initialLive
         }
 
@@ -448,9 +462,9 @@ final class AXProbeEngine {
         // verification even when the write had actually succeeded.
         let nsBase = baseValue as NSString
         let expectedValue = nsBase.replacingCharacters(
-            in: NSRange(location: context.range.location, length: context.range.length),
+            in: NSRange(location: effectiveRange.location, length: effectiveRange.length),
             with: corrected)
-        let correctedRange = ProbeRange(location: context.range.location, length: corrected.count)
+        let correctedRange = ProbeRange(location: effectiveRange.location, length: corrected.count)
 
         // Path A: set selected-text attribute directly.
         let errA = AXUIElementSetAttributeValue(
@@ -480,7 +494,7 @@ final class AXProbeEngine {
             logger.log("FixInPlace write: path B set failed (\(axErrorName(errB.rawValue)))")
             return false
         }
-        var newRange = CFRange(location: context.range.location, length: corrected.count)
+        var newRange = CFRange(location: effectiveRange.location, length: corrected.count)
         if let selValue = AXValueCreate(.cfRange, &newRange) {
             _ = AXUIElementSetAttributeValue(
                 context.element, kAXSelectedTextRangeAttribute as CFString, selValue)
