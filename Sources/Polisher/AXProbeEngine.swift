@@ -1,0 +1,381 @@
+import AppKit
+import ApplicationServices
+import PolisherCore
+
+/// Phase 0 Accessibility probe.
+///
+/// Watches the frontmost app with an AXObserver and, on demand, answers the
+/// four questions the whole Polisher product depends on, per host app:
+///   1. Can we READ the focused element's text and selection?
+///   2. Can we get SCREEN BOUNDS for a text range (to draw underlines)?
+///   3. Can we WRITE a replacement back without corrupting neighbours?
+///   4. Which of these need the clipboard fallback instead?
+///
+/// Results are logged as ProbeResult JSON lines. See docs/test-checklist.md
+/// for the manual per-app test script and docs/app-compat-matrix.md for
+/// recording go / no-go per app.
+final class AXProbeEngine {
+    private let logger: ProbeLogger
+    private let overlay = ProbeOverlay()
+
+    private var observer: AXObserver?
+    private var observedPID: pid_t = 0
+    private var appElement: AXUIElement?
+    private var debounceWorkItem: DispatchWorkItem?
+    private var valueChangeCount = 0
+
+    init(logger: ProbeLogger) {
+        self.logger = logger
+    }
+
+    // MARK: - Watching the frontmost app
+
+    func watch(app: NSRunningApplication) {
+        stopWatching()
+        let pid = app.processIdentifier
+        guard pid != ProcessInfo.processInfo.processIdentifier else { return }
+        observedPID = pid
+        let element = AXUIElementCreateApplication(pid)
+        appElement = element
+
+        logger.log("Watching \(app.localizedName ?? "?") [\(app.bundleIdentifier ?? "?")] pid=\(pid)")
+
+        var newObserver: AXObserver?
+        let callback: AXObserverCallback = { _, _, notification, refcon in
+            guard let refcon else { return }
+            let engine = Unmanaged<AXProbeEngine>.fromOpaque(refcon).takeUnretainedValue()
+            engine.handleNotification(notification as String)
+        }
+        guard AXObserverCreate(pid, callback, &newObserver) == .success, let obs = newObserver else {
+            logger.log("AXObserverCreate FAILED for pid=\(pid) — app may not be AX-ready yet")
+            return
+        }
+        observer = obs
+
+        let notifications = [
+            kAXFocusedUIElementChangedNotification,
+            kAXValueChangedNotification,
+            kAXSelectedTextRangeChangedNotification,
+            kAXFocusedWindowChangedNotification,
+            kAXWindowMovedNotification,
+            kAXWindowResizedNotification,
+        ]
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        for name in notifications {
+            let err = AXObserverAddNotification(obs, element, name as CFString, refcon)
+            if err != .success {
+                logger.log("  notification \(name): FAILED \(axErrorName(err.rawValue))")
+            }
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .defaultMode)
+    }
+
+    func stopWatching() {
+        if let obs = observer {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(obs), .defaultMode)
+        }
+        observer = nil
+        appElement = nil
+        observedPID = 0
+        debounceWorkItem?.cancel()
+    }
+
+    private func handleNotification(_ name: String) {
+        switch name {
+        case kAXFocusedUIElementChangedNotification:
+            scheduleProbe(reason: "focus-changed", delay: 0.15)
+        case kAXSelectedTextRangeChangedNotification:
+            scheduleProbe(reason: "selection-changed", delay: 0.35)
+        case kAXValueChangedNotification:
+            valueChangeCount += 1
+            // Typing fires this constantly; only note it. Manual probe reads live text.
+            if valueChangeCount % 50 == 1 {
+                logger.log("value-changed x\(valueChangeCount) (typing in watched app)")
+            }
+        default:
+            scheduleProbe(reason: name, delay: 0.35)
+        }
+    }
+
+    private func scheduleProbe(reason: String, delay: TimeInterval) {
+        debounceWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            _ = self?.probeNow(reason: reason)
+        }
+        debounceWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    // MARK: - Focused element helpers
+
+    func focusedElement() -> AXUIElement? {
+        guard let appElement else { return nil }
+        var value: CFTypeRef?
+        let err = AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &value)
+        guard err == .success, let value else { return nil }
+        // The returned value is an AXUIElement; verify the type before casting.
+        guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+        if let s = value as? String { return s }
+        if let n = value as? NSNumber { return n.stringValue }
+        return nil
+    }
+
+    private func rangeAttribute(_ element: AXUIElement, _ name: String) -> ProbeRange? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(value as! AXValue, .cfRange, &range) else { return nil }
+        return ProbeRange(location: range.location, length: range.length)
+    }
+
+    private func pointAttribute(_ element: AXUIElement, _ name: String) -> CGPoint? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        guard AXValueGetValue(value as! AXValue, .cgPoint, &point) else { return nil }
+        return point
+    }
+
+    private func sizeAttribute(_ element: AXUIElement, _ name: String) -> CGSize? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var size = CGSize.zero
+        guard AXValueGetValue(value as! AXValue, .cgSize, &size) else { return nil }
+        return size
+    }
+
+    private func isSettable(_ element: AXUIElement, _ name: String) -> Bool {
+        var settable: DarwinBoolean = false
+        let err = AXUIElementIsAttributeSettable(element, name as CFString, &settable)
+        return err == .success && settable.boolValue
+    }
+
+    private func parameterizedAttributeNames(_ element: AXUIElement) -> [String] {
+        var names: CFArray?
+        guard AXUIElementCopyParameterizedAttributeNames(element, &names) == .success,
+              let names = names as? [String] else { return [] }
+        return names
+    }
+
+    /// Bounds (AX coordinates, top-left origin) for a character range.
+    private func bounds(for range: ProbeRange, in element: AXUIElement) -> (ProbeRect?, String?) {
+        var cfRange = CFRange(location: range.location, length: max(range.length, 1))
+        guard let param = AXValueCreate(.cfRange, &cfRange) else {
+            return (nil, "AXValueCreate failed")
+        }
+        var result: CFTypeRef?
+        let err = AXUIElementCopyParameterizedAttributeValue(
+            element, kAXBoundsForRangeParameterizedAttribute as CFString, param, &result
+        )
+        guard err == .success else {
+            return (nil, axErrorName(err.rawValue))
+        }
+        guard let result, CFGetTypeID(result) == AXValueGetTypeID() else {
+            return (nil, "unexpected result type")
+        }
+        var rect = CGRect.zero
+        guard AXValueGetValue(result as! AXValue, .cgRect, &rect) else {
+            return (nil, "AXValueGetValue(cgRect) failed")
+        }
+        return (ProbeRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height), nil)
+    }
+
+    // MARK: - Probe
+
+    @discardableResult
+    func probeNow(reason: String) -> ProbeResult? {
+        guard let appElement, observedPID != 0 else {
+            logger.log("Probe (\(reason)): no watched app")
+            return nil
+        }
+        let app = NSRunningApplication(processIdentifier: observedPID)
+        var notes: [String] = ["trigger=\(reason)"]
+
+        var windowTitle: String?
+        var winValue: CFTypeRef?
+        if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &winValue) == .success,
+           let winValue, CFGetTypeID(winValue) == AXUIElementGetTypeID() {
+            windowTitle = stringAttribute(winValue as! AXUIElement, kAXTitleAttribute)
+        }
+
+        guard let focused = focusedElement() else {
+            notes.append("no focused UI element (AX read failed)")
+            let result = ProbeResult(
+                timestamp: logger.timestamp(), appName: app?.localizedName,
+                bundleID: app?.bundleIdentifier, pid: observedPID,
+                windowTitle: windowTitle, role: nil, subrole: nil,
+                elementDescription: nil, valueLength: nil, valuePreview: nil,
+                valueSettable: nil, selectedRange: nil, selectedTextPreview: nil,
+                boundsForSelection: nil, boundsError: "no-focused-element",
+                elementPosition: nil, supportedParameterizedAttributes: [],
+                notes: notes
+            )
+            logger.logResult(result)
+            return result
+        }
+
+        let value = stringAttribute(focused, kAXValueAttribute)
+        let selectedRange = rangeAttribute(focused, kAXSelectedTextRangeAttribute)
+        let selectedText = stringAttribute(focused, kAXSelectedTextAttribute)
+
+        var boundsRect: ProbeRect?
+        var boundsError: String?
+        if let range = selectedRange, let value {
+            let clamped = range.clamped(to: value.count)
+            if clamped != range { notes.append("selection range was clamped (stale range)") }
+            (boundsRect, boundsError) = bounds(for: clamped, in: focused)
+        } else {
+            boundsError = "no-selection-or-value"
+        }
+
+        var elementRect: ProbeRect?
+        if let pos = pointAttribute(focused, kAXPositionAttribute),
+           let size = sizeAttribute(focused, kAXSizeAttribute) {
+            elementRect = ProbeRect(x: pos.x, y: pos.y, width: size.width, height: size.height)
+        }
+
+        let parameterized = parameterizedAttributeNames(focused)
+        if !parameterized.contains(kAXBoundsForRangeParameterizedAttribute) {
+            notes.append("boundsForRange NOT in parameterized attributes")
+        }
+
+        let result = ProbeResult(
+            timestamp: logger.timestamp(), appName: app?.localizedName,
+            bundleID: app?.bundleIdentifier, pid: observedPID,
+            windowTitle: windowTitle,
+            role: stringAttribute(focused, kAXRoleAttribute),
+            subrole: stringAttribute(focused, kAXSubroleAttribute),
+            elementDescription: stringAttribute(focused, kAXDescriptionAttribute),
+            valueLength: value?.count,
+            valuePreview: value.map { preview($0) },
+            valueSettable: isSettable(focused, kAXValueAttribute),
+            selectedRange: selectedRange,
+            selectedTextPreview: selectedText.map { preview($0) },
+            boundsForSelection: boundsRect,
+            boundsError: boundsError,
+            elementPosition: elementRect,
+            supportedParameterizedAttributes: parameterized,
+            notes: notes
+        )
+        logger.logResult(result)
+        return result
+    }
+
+    // MARK: - Overlay geometry test
+
+    func showOverlayForSelection() {
+        guard let result = probeNow(reason: "overlay-test"), let bounds = result.boundsForSelection else {
+            logger.log("Overlay test: no bounds available — see probe above")
+            return
+        }
+        overlay.show(axRect: bounds)
+        logger.log("Overlay shown at AX bounds (\(Int(bounds.x)),\(Int(bounds.y))) \(Int(bounds.width))x\(Int(bounds.height)) for 2.5s — does the red box outline your selection/caret?")
+    }
+
+    // MARK: - Write-back test
+
+    /// Replace the current selection with its upper/lowercase form.
+    /// Tests both write paths and verifies by reading the value back.
+    /// Only run this on throwaway text (see test checklist).
+    func transformSelection(uppercase: Bool) {
+        guard let focused = focusedElement() else {
+            logger.log("Write test: no focused element")
+            return
+        }
+        guard let value = stringAttribute(focused, kAXValueAttribute),
+              let range = rangeAttribute(focused, kAXSelectedTextRangeAttribute),
+              let selected = stringAttribute(focused, kAXSelectedTextAttribute),
+              !selected.isEmpty else {
+            logger.log("Write test: need a non-empty text selection in the host app first")
+            return
+        }
+        let clamped = range.clamped(to: value.count)
+        let replacement = uppercase ? selected.uppercased() : selected.lowercased()
+        guard replacement != selected else {
+            logger.log("Write test: selection is already \(uppercase ? "UPPERCASE" : "lowercase") — pick other text")
+            return
+        }
+
+        // Path A: set the selected-text attribute directly.
+        let errA = AXUIElementSetAttributeValue(focused, kAXSelectedTextAttribute as CFString, replacement as CFString)
+        if errA == .success, verify(focused, range: clamped, expected: replacement) {
+            logger.log("Write test: PATH A (kAXSelectedText set) SUCCEEDED and verified")
+            return
+        }
+        logger.log("Write test: path A failed/!verified (\(axErrorName(errA.rawValue))) — trying path B")
+
+        // Path B: rewrite the whole value with the substring replaced, restore selection.
+        let nsValue = value as NSString
+        guard clamped.location + clamped.length <= nsValue.length else {
+            logger.log("Write test: clamped range out of bounds for NSString value")
+            return
+        }
+        let newValue = nsValue.replacingCharacters(
+            in: NSRange(location: clamped.location, length: clamped.length), with: replacement
+        )
+        let errB = AXUIElementSetAttributeValue(focused, kAXValueAttribute as CFString, newValue as CFString)
+        if errB == .success {
+            var newRange = CFRange(location: clamped.location, length: replacement.count)
+            if let selValue = AXValueCreate(.cfRange, &newRange) {
+                _ = AXUIElementSetAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, selValue)
+            }
+            if verify(focused, range: ProbeRange(location: clamped.location, length: replacement.count), expected: replacement) {
+                logger.log("Write test: PATH B (kAXValue rewrite) SUCCEEDED and verified — surrounding text unchanged check is manual (see checklist)")
+                return
+            }
+        }
+        logger.log("Write test: BOTH paths failed (B: \(axErrorName(errB.rawValue))). This app needs the clipboard fallback.")
+    }
+
+    private func verify(_ element: AXUIElement, range: ProbeRange, expected: String) -> Bool {
+        guard let value = stringAttribute(element, kAXValueAttribute) else { return false }
+        let ns = value as NSString
+        let clamped = range.clamped(to: ns.length)
+        guard clamped.location + clamped.length <= ns.length else { return false }
+        let got = ns.substring(with: NSRange(location: clamped.location, length: clamped.length))
+        return got == expected
+    }
+
+    // MARK: - Clipboard fallback probe
+
+    /// Simulates Cmd+C in the watched app, reads the pasteboard, restores it.
+    /// Proves the universal fallback works where AX read/write does not.
+    func clipboardProbe() {
+        guard observedPID != 0 else {
+            logger.log("Clipboard probe: no watched app")
+            return
+        }
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+
+        let source = CGEventSource(stateID: .hidSystemState)
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: true) // 'c'
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: false)
+        keyDown?.flags = .maskCommand
+        keyUp?.flags = .maskCommand
+        keyDown?.post(tap: .cghidEventTap)
+        keyUp?.post(tap: .cghidEventTap)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self else { return }
+            let copied = pasteboard.string(forType: .string)
+            if let copied, !copied.isEmpty {
+                self.logger.log("Clipboard probe: copied \(copied.count) chars — \"\(preview(copied, maxCharacters: 80))\"")
+            } else {
+                self.logger.log("Clipboard probe: pasteboard empty after Cmd+C (no selection? app blocks synthetic copy?)")
+            }
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+            self.logger.log("Clipboard probe: previous pasteboard contents restored")
+        }
+    }
+}
