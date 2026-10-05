@@ -99,10 +99,11 @@ final class OnboardingController: NSObject {
 
     @objc private func modelButtonTapped() {
         modelStatus.stringValue = "Starting local model…"
-        Task { [weak self] in
+        let controller = self
+        Task {
             let result = await LocalGemmaServer.ensureRunning()
             await MainActor.run {
-                self?.modelStatus.stringValue = "Local model: \(result)"
+                controller.modelStatus.stringValue = "Local model: \(result)"
             }
         }
     }

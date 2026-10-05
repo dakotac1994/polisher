@@ -198,8 +198,9 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     @objc private func perAppRemoveTapped(_ sender: NSButton) {
+        guard let bundleID = sender.identifier?.rawValue else { return }
         var entries = PolisherSettings.shared.perAppInstructions
-        entries.removeValue(forKey: sender.identifier.rawValue)
+        entries.removeValue(forKey: bundleID)
         PolisherSettings.shared.perAppInstructions = entries
         refreshPerAppList()
     }
