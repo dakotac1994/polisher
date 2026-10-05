@@ -100,4 +100,13 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertEqual(levenshtein("", "abc"), 3)
         XCTAssertEqual(levenshtein("same", "same"), 0)
     }
+
+    func testAnchorQuoteNormalizationFallback() {
+        // Model returns straight quotes; text has typographic ones.
+        let text = "Paul don\u{2019}t ship on Fridays."
+        let (edits, dropped) = anchorEdits(
+            [AnchoredEdit(original: "Paul dont", replacement: "Paul doesn't")], in: text)
+        XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
+        XCTAssertEqual(applyEdits(edits, to: text), "Paul doesn't ship on Fridays.")
+    }
 }

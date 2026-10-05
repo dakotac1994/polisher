@@ -22,8 +22,9 @@ processing on your own Mac. No account, no licensing, no telemetry.
    Expand) to the whole text. **Paste Back** returns the text to the app
    you came from; **Copy** puts it on the clipboard.
 5. **Settings…** (menu bar) chooses the engine:
-   - **Local server** — Ollama (`localhost:11434/v1`, model `qwen3.5:4b`),
-     llama-server (8080), or LM Studio (1234) — **default**
+   - **Local server** — llama-server / Gemma 4 (`localhost:8080/v1`,
+     model `gemma-4-local`; start it with `./Tools/run-gemma-local.sh`),
+     Ollama (`localhost:11434/v1`), or LM Studio (1234) — **default**
    - **Apple Foundation Models** — built into macOS 26, zero download
      (requires Apple Intelligence enabled)
 

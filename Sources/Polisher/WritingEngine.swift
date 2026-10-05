@@ -20,11 +20,13 @@ final class PolisherSettings {
         set { defaults.set(newValue.rawValue, forKey: "engineKind") }
     }
     var httpBaseURL: String {
-        get { defaults.string(forKey: "httpBaseURL") ?? "http://localhost:11434/v1" }
+        // Default: llama-server serving Gemma 4 (Tools/run-gemma-local.sh).
+        // Ollama users switch this to http://localhost:11434/v1.
+        get { defaults.string(forKey: "httpBaseURL") ?? "http://localhost:8080/v1" }
         set { defaults.set(newValue, forKey: "httpBaseURL") }
     }
     var httpModel: String {
-        get { defaults.string(forKey: "httpModel") ?? "qwen3.5:4b" }
+        get { defaults.string(forKey: "httpModel") ?? "gemma-4-local" }
         set { defaults.set(newValue, forKey: "httpModel") }
     }
     var customInstruction: String {

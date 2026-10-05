@@ -39,6 +39,36 @@ public enum EditValidationError: Error, Equatable {
     case noOpEdit(String)
 }
 
+/// Character-wise quote/dash normalization used as an anchor fallback:
+/// models routinely return straight quotes where the text has
+/// typographic ones ("Paul dont" vs "Paul don’t"), and an exact-match
+/// anchor drops those edits entirely. The mapping is 1 Character → 1
+/// Character, so offsets in normalized space are valid in the original.
+public func anchorNormalized(_ s: String) -> String {
+    var out = ""
+    out.reserveCapacity(s.count)
+    for ch in s {
+        switch ch {
+        case "\u{2019}", "\u{2018}", "\u{02BC}": out.append("'")
+        case "\u{201C}", "\u{201D}": out.append("\"")
+        case "\u{2013}", "\u{2014}", "\u{2015}": out.append("-")
+        case "\u{00A0}": out.append(" ")
+        default: out.append(ch)
+        }
+    }
+    return out
+}
+
+/// Occurrences of `needle` in `haystack`, falling back to
+/// quote/dash-normalized matching when exact matching finds nothing.
+public func occurrencesWithFallback(of needle: String, in haystack: String) -> [ProbeRange] {
+    let exact = occurrences(of: needle, in: haystack)
+    if !exact.isEmpty { return exact }
+    let normalizedNeedle = anchorNormalized(needle)
+    guard normalizedNeedle != needle else { return [] }
+    return occurrences(of: normalizedNeedle, in: anchorNormalized(haystack))
+}
+
 /// Find every Character-offset range where `needle` occurs in `haystack`.
 public func occurrences(of needle: String, in haystack: String) -> [ProbeRange] {
     guard !needle.isEmpty else { return [] }
@@ -76,7 +106,7 @@ public func anchorEdits(
             dropped.append("no-op edit dropped: \(edit.original)")
             continue
         }
-        let all = occurrences(of: edit.original, in: text)
+        let all = occurrencesWithFallback(of: edit.original, in: text)
         let used = usedByAnchor[edit.original, default: 0]
         guard used < all.count else {
             dropped.append("anchor not found: \(edit.original)")

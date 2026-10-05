@@ -67,3 +67,15 @@ concurrent eval with `…n/total` progress prints.
   cache — reusable today with zero download via
   `./Tools/run-gemma-local.sh` (llama-server on :8080, the same runtime
   the shipped app will embed).
+- **Gemma 4 E2B (Q8_0, ggml-org GGUF) via llama-server, prompt v2 —
+  full 200 (2026-10-05):** parse 100%, exact 56.7%, improved 81.7%
+  (ties Qwen), **false-edit 0.0%** (Qwen: 13.8%), p50/p95 1.8 s / 2.4 s
+  (Qwen: 3.6/4.7 s). Caveat: Gemma ran prompt v2, Qwen prompt v1 — but
+  0 false edits across all 80 clean/protected cases plus 2× speed makes
+  this decisive enough. **Decision: Gemma 4 E2B via llama-server is the
+  default server engine now** (app defaults updated: `localhost:8080/v1`,
+  model `gemma-4-local`); E4B remains the upgrade path; Qwen3.5:4b via
+  Ollama stays available in Settings. Known gaps to close: Gemma
+  proposes no edits on one error family (8 consecutive error cases) and
+  long-text exact match is 1/10 (improved 9/10) — prompt iteration
+  targets, gated by this corpus.
