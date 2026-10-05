@@ -8,6 +8,7 @@ import PolisherCore
 ///   PolisherEval --corpus ... --engine fm
 ///   PolisherEval --corpus ... --engine http --base-url http://localhost:11434/v1 --model qwen3.5:4b
 ///   PolisherEval ... --out report.json --limit 20
+///   PolisherEval ... --max-per-category 25   (stratified quick screen)
 ///
 /// Exit code is 0 when the run completes (scores are data, not pass/fail);
 /// gate thresholds from the plan are printed in the summary.
@@ -32,6 +33,17 @@ struct PolisherEval {
         var corpus = corpusFull
         if let limit, limit > 0, limit < corpus.cases.count {
             corpus.cases = Array(corpus.cases.prefix(limit))
+        }
+        if let perStr = value(for: "--max-per-category"), let per = Int(perStr), per > 0 {
+            // Stratified screen: first `per` cases of each category, so a
+            // quick run still covers errors/clean/markdown/protected/long.
+            var counts: [String: Int] = [:]
+            corpus.cases = corpus.cases.filter { c in
+                let n = counts[c.category, default: 0]
+                if n >= per { return false }
+                counts[c.category] = n + 1
+                return true
+            }
         }
 
         let engine: EvalEngine
