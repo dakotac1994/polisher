@@ -183,6 +183,19 @@ paste it into chat:
    (the same method that was used for the initial clone).
 4. Tell Aaron the report file name — he will pull it from GitHub.
 
+## 13. Talk to Spark via the issue thread
+
+GitHub issues are the task bus — use them instead of relaying through Aaron:
+
+- The active test round lives at
+  `https://github.com/dakotac1994/polisher/issues` (look for the
+  `test-round` label). Comment there as you go: started, per-section
+  verdicts, blockers.
+- Blocked? Comment with the `blocked` label and the exact error. Don't
+  burn retries.
+- If a failure needs a code fix, say so in the thread and wait — Spark
+  pushes the fix and comments when it's ready to retest.
+
 ---
 
 ## Report template
