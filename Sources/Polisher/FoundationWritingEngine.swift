@@ -4,23 +4,42 @@ import PolisherCore
 #if canImport(FoundationModels)
 import FoundationModels
 
-/// Apple Foundation Models writing engine (macOS 26+). Guided generation
-/// for checks; free-form respond for rewrites. Mirrors the PolisherEval
-/// engine so bake-off numbers transfer directly.
+/// Apple Foundation Models writing engine (macOS 26+). Uses a dynamic
+/// generation schema for checks (no @Generable macros — those need the
+/// full Xcode macro plugin and break plain `swift build` with the
+/// Command Line Tools toolchain) and free-form respond for rewrites.
+/// Mirrors the PolisherEval engine so bake-off numbers transfer.
 @available(macOS 26.0, *)
 final class FoundationWritingEngineImpl {
-    @Generable
-    struct EditsResult: Codable {
-        @Guide(description: "List of grammar corrections. Empty if the text is already correct.")
-        var edits: [EditItem]
-    }
-
-    @Generable
-    struct EditItem: Codable {
-        @Guide(description: "Exact substring from the input text that needs to change, copied character for character. Smallest substring possible.")
-        var original: String
-        @Guide(description: "The corrected replacement for that substring.")
-        var replacement: String
+    static func editsSchema() throws -> GenerationSchema {
+        let editItem = DynamicGenerationSchema(
+            name: "EditItem",
+            description: "A single grammar correction",
+            properties: [
+                DynamicGenerationSchema.Property(
+                    name: "original",
+                    description: "Exact substring from the input text that needs to change, copied character for character. Smallest substring possible.",
+                    schema: DynamicGenerationSchema(type: String.self)
+                ),
+                DynamicGenerationSchema.Property(
+                    name: "replacement",
+                    description: "The corrected replacement for that substring.",
+                    schema: DynamicGenerationSchema(type: String.self)
+                ),
+            ]
+        )
+        let root = DynamicGenerationSchema(
+            name: "GrammarEdits",
+            description: "Grammar corrections for a piece of text. Empty edits list if already correct.",
+            properties: [
+                DynamicGenerationSchema.Property(
+                    name: "edits",
+                    description: "List of corrections",
+                    schema: DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(referenceTo: "EditItem"))
+                ),
+            ]
+        )
+        return try GenerationSchema(root: root, dependencies: [editItem])
     }
 
     func status() -> String {
@@ -36,10 +55,12 @@ final class FoundationWritingEngineImpl {
         var instructions = grammarSystemPrompt
         if !customInstruction.isEmpty { instructions += "\nAdditional instruction: \(customInstruction)" }
         let session = LanguageModelSession(instructions: instructions)
-        let response = try await session.respond(to: text, generating: EditsResult.self)
-        return response.content.edits.map {
-            AnchoredEdit(original: $0.original, replacement: $0.replacement)
+        let response = try await session.respond(to: text, schema: Self.editsSchema())
+        let raw = response.content.jsonString
+        guard let edits = parseEditsJSON(raw) else {
+            throw WritingEngineError.badResponse("schema-shaped response did not parse as edits JSON")
         }
+        return edits
     }
 
     func rewrite(text: String, instruction: String) async throws -> String {

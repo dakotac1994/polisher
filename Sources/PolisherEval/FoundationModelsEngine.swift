@@ -4,30 +4,48 @@ import PolisherCore
 #if canImport(FoundationModels)
 import FoundationModels
 
-/// Apple Foundation Models engine (macOS 26+). Zero-download candidate:
-/// the ~3B on-device model behind Apple Intelligence, with guided
-/// generation (@Generable) so the output shape is guaranteed by the
-/// framework — for this engine, JSON validity should be 100% by
-/// construction, and the metric that matters is correction quality.
+/// Apple Foundation Models engine (macOS 26+), using a **dynamic**
+/// generation schema — no @Generable macros, so this builds with the
+/// plain Command Line Tools Swift toolchain (the macro plugin only
+/// ships with full Xcode, which is why `@Generable` failed locally with
+/// "FoundationModelsMacros plugin not found"). Constrained decoding
+/// still applies: the schema, not the prompt, guarantees the shape.
 ///
-/// Context budget: 4,096 tokens per session — fine for our per-paragraph
-/// checks, which is why the corpus caps case length.
+/// The ~3B on-device model behind Apple Intelligence. Context budget:
+/// 4,096 tokens per session — fine for per-paragraph checks.
 @available(macOS 26.0, *)
 struct FoundationModelsEngine: EvalEngine {
     var name: String { "apple-foundation-models" }
 
-    @Generable
-    struct EditsResult: Codable {
-        @Guide(description: "List of grammar corrections. Empty if the text is already correct.")
-        var edits: [EditItem]
-    }
-
-    @Generable
-    struct EditItem: Codable {
-        @Guide(description: "Exact substring from the input text that needs to change, copied character for character. Smallest substring possible.")
-        var original: String
-        @Guide(description: "The corrected replacement for that substring.")
-        var replacement: String
+    static func editsSchema() throws -> GenerationSchema {
+        let editItem = DynamicGenerationSchema(
+            name: "EditItem",
+            description: "A single grammar correction",
+            properties: [
+                DynamicGenerationSchema.Property(
+                    name: "original",
+                    description: "Exact substring from the input text that needs to change, copied character for character. Smallest substring possible.",
+                    schema: DynamicGenerationSchema(type: String.self)
+                ),
+                DynamicGenerationSchema.Property(
+                    name: "replacement",
+                    description: "The corrected replacement for that substring.",
+                    schema: DynamicGenerationSchema(type: String.self)
+                ),
+            ]
+        )
+        let root = DynamicGenerationSchema(
+            name: "GrammarEdits",
+            description: "Grammar corrections for a piece of text. Empty edits list if already correct.",
+            properties: [
+                DynamicGenerationSchema.Property(
+                    name: "edits",
+                    description: "List of corrections",
+                    schema: DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(referenceTo: "EditItem"))
+                ),
+            ]
+        )
+        return try GenerationSchema(root: root, dependencies: [editItem])
     }
 
     func correct(text: String) async -> EngineOutput {
@@ -41,12 +59,12 @@ struct FoundationModelsEngine: EvalEngine {
         }
         do {
             let session = LanguageModelSession(instructions: grammarSystemPrompt)
-            let response = try await session.respond(to: text, generating: EditsResult.self)
-            let edits = response.content.edits.map {
-                AnchoredEdit(original: $0.original, replacement: $0.replacement)
+            let response = try await session.respond(to: text, schema: Self.editsSchema())
+            let raw = response.content.jsonString
+            if let edits = parseEditsJSON(raw) {
+                return done(edits, raw, true, nil)
             }
-            let raw = (try? String(data: JSONEncoder().encode(response.content), encoding: .utf8)) ?? ""
-            return done(edits, raw, true, nil)
+            return done([], raw, false, "schema-shaped response did not parse as edits JSON")
         } catch {
             return done([], "", false, "FM error: \(error.localizedDescription)")
         }

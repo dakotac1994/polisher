@@ -45,3 +45,29 @@ jobs:
           name: Polisher-app
           path: build/Polisher.app.zip
           retention-days: 14
+
+  build-macos26:
+    # macOS 26 runners are GA (GitHub changelog, 2026-02-26). This job
+    # compiles the Foundation Models code paths against the macOS 26 SDK —
+    # they are compile-guarded out on the macos-14 job above.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build (debug)
+        run: swift build
+
+      - name: Unit tests
+        run: swift test
+
+      - name: FM engine smoke (non-gating)
+        # Hosted runners may not have Apple Intelligence available; the
+        # report shows that honestly instead of failing the build.
+        continue-on-error: true
+        run: |
+          .build/debug/PolisherEval --corpus Tests/EvalCorpus/corpus.json \
+            --engine fm --limit 5 --out /tmp/fm-smoke.json || true
+          cat /tmp/fm-smoke.json 2>/dev/null | head -40 || true
