@@ -347,6 +347,17 @@ final class AXProbeEngine {
         return got == expected
     }
 
+    /// Some host apps publish the AX value update asynchronously after a
+    /// successful set (browsers/Electron especially). Poll briefly before
+    /// declaring the write refused.
+    private func verifyWithRetry(_ element: AXUIElement, range: ProbeRange, expected: String) -> Bool {
+        for attempt in 0..<10 {
+            if verify(element, range: range, expected: expected) { return true }
+            if attempt < 9 { Thread.sleep(forTimeInterval: 0.05) }
+        }
+        return false
+    }
+
     // MARK: - Selection capture (M1 Floating Editor)
 
     /// The watched app's current selected text, via AX. Nil when the app
@@ -405,29 +416,46 @@ final class AXProbeEngine {
     }
 
     /// Replace the captured selection with `corrected`, verifying against
-    /// the live text first. Returns false (and writes nothing) when the
-    /// text changed since capture or verification fails.
+    /// the live text first. Returns false (and writes nothing via AX) when
+    /// the selection itself changed since capture or verification fails;
+    /// the caller may then try the clipboard fallback.
     func replaceSelection(context: SelectionContext, corrected: String) -> Bool {
-        guard let liveValue = stringAttribute(context.element, kAXValueAttribute),
-              liveValue == context.value else { return false }
+        guard let initialLive = stringAttribute(context.element, kAXValueAttribute) else {
+            logger.log("FixInPlace write: no live AX value")
+            return false
+        }
+
+        // The whole field does not have to be byte-identical to capture
+        // time: host apps normalize text outside the selection while the
+        // model runs (trailing newlines, smart substitutions). What must
+        // still match is the selection itself — same range, same text.
+        var baseValue = context.value
+        if initialLive != context.value {
+            let liveRange = rangeAttribute(context.element, kAXSelectedTextRangeAttribute)
+            let liveSelected = stringAttribute(context.element, kAXSelectedTextAttribute)
+            guard liveRange == context.range, liveSelected == context.text else {
+                logger.log("FixInPlace write: selection changed since capture (range \(String(describing: liveRange)) vs \(context.range))")
+                return false
+            }
+            logger.log("FixInPlace write: field changed outside the selection; proceeding against live value")
+            baseValue = initialLive
+        }
 
         // The value the element should hold if the write lands. Path A's
         // verification must use the CORRECTED selection length: the
         // captured range has the original length, so any correction that
-        // changes the selection's length ("Hell" -> "Hello") failed
+        // changes the selection's length ("Helo" -> "Hello") failed
         // verification even when the write had actually succeeded.
-        let nsContext = context.value as NSString
-        let expectedValue = nsContext.replacingCharacters(
+        let nsBase = baseValue as NSString
+        let expectedValue = nsBase.replacingCharacters(
             in: NSRange(location: context.range.location, length: context.range.length),
             with: corrected)
+        let correctedRange = ProbeRange(location: context.range.location, length: corrected.count)
 
         // Path A: set selected-text attribute directly.
         let errA = AXUIElementSetAttributeValue(
             context.element, kAXSelectedTextAttribute as CFString, corrected as CFString)
-        if errA == .success,
-           verify(context.element,
-                  range: ProbeRange(location: context.range.location, length: corrected.count),
-                  expected: corrected) {
+        if errA == .success, verifyWithRetry(context.element, range: correctedRange, expected: corrected) {
             return true
         }
         // The write may have landed even though the slice check raced a
@@ -436,27 +464,32 @@ final class AXProbeEngine {
            liveAfterA == expectedValue {
             return true
         }
+        logger.log("FixInPlace write: path A failed (set=\(axErrorName(errA.rawValue)), verified=false) — trying path B")
 
         // Re-check liveness before path B (path A may have partially run).
         guard let liveValue2 = stringAttribute(context.element, kAXValueAttribute),
-              liveValue2 == context.value else { return false }
+              liveValue2 == baseValue else {
+            logger.log("FixInPlace write: value changed before path B")
+            return false
+        }
 
         // Path B: rewrite the whole value, restore the selection.
-        let ns = context.value as NSString
-        let newValue = ns.replacingCharacters(
-            in: NSRange(location: context.range.location, length: context.range.length),
-            with: corrected)
         let errB = AXUIElementSetAttributeValue(
-            context.element, kAXValueAttribute as CFString, newValue as CFString)
-        guard errB == .success else { return false }
+            context.element, kAXValueAttribute as CFString, expectedValue as CFString)
+        guard errB == .success else {
+            logger.log("FixInPlace write: path B set failed (\(axErrorName(errB.rawValue)))")
+            return false
+        }
         var newRange = CFRange(location: context.range.location, length: corrected.count)
         if let selValue = AXValueCreate(.cfRange, &newRange) {
             _ = AXUIElementSetAttributeValue(
                 context.element, kAXSelectedTextRangeAttribute as CFString, selValue)
         }
-        return verify(context.element,
-                      range: ProbeRange(location: context.range.location, length: corrected.count),
-                      expected: corrected)
+        let okB = verifyWithRetry(context.element, range: correctedRange, expected: corrected)
+        if !okB {
+            logger.log("FixInPlace write: path B set succeeded but verification failed")
+        }
+        return okB
     }
 
     // MARK: - Clipboard fallback probe

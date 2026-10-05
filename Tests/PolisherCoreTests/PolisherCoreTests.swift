@@ -139,6 +139,19 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertEqual(applyEdits(edits, to: text), "I must go to home to eat emails.")
     }
 
+    func testReportedHeloWodlrLengthChangeApplies() {
+        // Aaron's follow-up report (2026-10-05): "Helo wodlr" should
+        // become "Hello world" — the correction grows the selection by
+        // one character, the case the AX verifier originally mishandled.
+        let text = "Helo wodlr"
+        let (edits, dropped) = anchorEdits([
+            AnchoredEdit(original: "Helo", replacement: "Hello"),
+            AnchoredEdit(original: "wodlr", replacement: "world"),
+        ], in: text)
+        XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
+        XCTAssertEqual(applyEdits(edits, to: text), "Hello world")
+    }
+
     func testGrammarPromptNamesVerbFormErrors() {
         // Prompt regression guard: if this rule is edited out, the
         // reported missed-error family is likely to come back.

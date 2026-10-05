@@ -32,9 +32,25 @@ final class FixInPlaceController {
             logger.log("FixInPlace: captured \(context.text.count) chars via AX")
             start(text: context.text, targetPID: targetPID) { [weak self] corrected in
                 guard let self else { return false }
+                if let app = NSRunningApplication(processIdentifier: targetPID) {
+                    app.activate()
+                }
                 let ok = self.probe.replaceSelection(context: context, corrected: corrected)
-                self.logger.log("FixInPlace: AX write \(ok ? "succeeded" : "FAILED")")
-                return ok
+                if ok {
+                    self.logger.log("FixInPlace: AX write succeeded")
+                    return true
+                }
+                // AX capture worked but the write was refused (apps whose
+                // text fields are read-only via AX: several Electron and
+                // browser surfaces). Fall back to pasting over the
+                // selection — but only if the selection is still exactly
+                // the text we checked.
+                self.logger.log("FixInPlace: AX write FAILED — trying clipboard fallback")
+                guard let current = self.probe.captureSelectionContext(), current.text == context.text else {
+                    self.logger.log("FixInPlace: clipboard fallback skipped — selection changed")
+                    return false
+                }
+                return self.pasteOver(corrected: corrected, targetPID: targetPID)
             }
             return
         }

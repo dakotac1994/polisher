@@ -23,7 +23,7 @@ go in `docs/engine-decision.md`.
 
 ## Regression set
 
-`regression.json` — 6 cases pinning the failures reported on 2026-10-05
+`regression.json` — 7 cases pinning the failures reported on 2026-10-05
 (modal/infinitive verb forms missed or blocked by the change-ratio guard,
 dense typos in a short selection, clean/protected text that must stay
 untouched). The XCTest suite covers the correction pipeline in CI; the
