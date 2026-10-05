@@ -7,6 +7,7 @@ import ApplicationServices
 /// Personal tool, local-first (see docs/real-build-plan.md).
 ///
 /// Hotkeys (work while another app is focused):
+///   Cmd+Shift+F  Fix in Place: check + apply corrections to the selection
 ///   Cmd+Shift+E  Open Floating Editor with the current selection
 ///   Cmd+Shift+P  Probe focused element now
 ///   Cmd+Shift+O  Show overlay on selection bounds (geometry test)
@@ -16,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = ProbeLogger()
     private lazy var engine = AXProbeEngine(logger: logger)
     private lazy var editor = FloatingEditorController()
+    private lazy var fixer = FixInPlaceController(probe: engine, logger: logger)
     private lazy var settings = SettingsController()
     private var statusItem: NSStatusItem?
     private var logWindow: NSWindow?
@@ -47,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "✦ Polisher"
         let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: "Fix in Place  (⌘⇧F)", action: #selector(fixInPlace), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Floating Editor  (⌘⇧E)", action: #selector(openEditor), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(.separator())
@@ -109,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.register(id: 3, keyCode: 32) { [weak self] in self?.writeTest() }      // U
         HotKeyManager.shared.register(id: 4, keyCode: 37) { [weak self] in self?.showLog() }        // L
         HotKeyManager.shared.register(id: 5, keyCode: 14) { [weak self] in self?.openEditor() }     // E
+        HotKeyManager.shared.register(id: 6, keyCode: 3) { [weak self] in self?.fixInPlace() }     // F
     }
 
     // MARK: Frontmost app tracking
@@ -151,6 +155,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func fixInPlace() {
+        fixer.run(targetPID: lastExternalPID)
+    }
+
     @objc private func openSettings() {
         settings.onSaved = { [weak self] in self?.editor.refreshStatus() }
         settings.show()
@@ -185,6 +193,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        LocalGemmaServer.stopIfSpawned()
+    }
 }
 
 let delegate = AppDelegate()

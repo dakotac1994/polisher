@@ -4,11 +4,23 @@ A **personal, local-first** macOS writing assistant in the Refine class:
 grammar/fluency suggestions inside the apps you already write in, with all
 processing on your own Mac. No account, no licensing, no telemetry.
 
-> **Status: M1 — Floating Editor (v0.2).** Phase 0 (AX spike) verified on a
-> real Mac; Milestone 0 shipped the eval corpus + engine bake-off harness.
-> This build adds the Floating Editor: select text anywhere, ⌘⇧E, check it
-> with a local engine, apply corrections one by one, rewrite with presets,
-> paste back.
+> **Status: M2 — Fix in Place (v0.3).** Phase 0 (AX spike) verified on a
+> real Mac; Milestone 0 shipped the eval corpus + harness and the engine
+> decision (Gemma 4 via llama.cpp). M1 added the Floating Editor. This
+> build adds Fix in Place (⌘⇧F) and zero-download local-model discovery.
+
+## Fix in Place (new in v0.3)
+
+1. In any app, select text and press **⌘⇧F**.
+2. A small HUD reports progress; corrections are applied **directly to
+   your selection** — no editor window. "No issues found ✓" means the
+   text was already clean.
+3. Safety: Polisher re-reads the live text before writing and verifies
+   after. If the text changed, or the app refuses the write, it changes
+   NOTHING and tells you.
+4. Zero setup: if a Gemma 4 GGUF is already in `~/.cache/huggingface/hub`
+   and llama-server isn't running, ⌘⇧F starts it automatically with that
+   model. Nothing is ever downloaded.
 
 ## Use the Floating Editor
 

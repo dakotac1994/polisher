@@ -55,11 +55,11 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
         let save = NSButton(title: "Save", target: self, action: #selector(saveTapped))
         save.bezelStyle = .rounded
-        let note = NSTextField(labelWithString: "Server engines: Ollama (localhost:11434/v1), llama-server (8080/v1), LM Studio (1234/v1). Apple FM needs macOS 26.")
+        let note = NSTextField(labelWithString: "Server engines: llama-server (8080/v1), Ollama (localhost:11434/v1), LM Studio (1234/v1). Apple FM needs macOS 26. \(LocalGemmaServer.discoveredDescription) — if a Gemma 4 GGUF is cached, ⌘⇧F starts llama-server automatically.")
         note.font = NSFont.systemFont(ofSize: 10)
         note.textColor = .secondaryLabelColor
         note.lineBreakMode = .byWordWrapping
-        note.maximumNumberOfLines = 3
+        note.maximumNumberOfLines = 4
 
         let stack = NSStackView(views: [grid, note, save])
         stack.orientation = .vertical

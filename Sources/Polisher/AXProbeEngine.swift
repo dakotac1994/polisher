@@ -378,6 +378,69 @@ final class AXProbeEngine {
         }
     }
 
+    // MARK: - Fix-in-place support (M2)
+
+    /// Everything needed to safely write a corrected selection back:
+    /// the element, its full value, and the selection within it.
+    struct SelectionContext {
+        let element: AXUIElement
+        let value: String
+        let range: ProbeRange
+        let text: String
+    }
+
+    func captureSelectionContext() -> SelectionContext? {
+        guard let focused = focusedElement(),
+              let value = stringAttribute(focused, kAXValueAttribute),
+              let range = rangeAttribute(focused, kAXSelectedTextRangeAttribute),
+              let selected = stringAttribute(focused, kAXSelectedTextAttribute),
+              !selected.isEmpty else { return nil }
+        let clamped = range.clamped(to: value.count)
+        // Paranoia: the reported selection must match the value slice.
+        let ns = value as NSString
+        guard clamped.location + clamped.length <= ns.length,
+              ns.substring(with: NSRange(location: clamped.location, length: clamped.length)) == selected
+        else { return nil }
+        return SelectionContext(element: focused, value: value, range: clamped, text: selected)
+    }
+
+    /// Replace the captured selection with `corrected`, verifying against
+    /// the live text first. Returns false (and writes nothing) when the
+    /// text changed since capture or verification fails.
+    func replaceSelection(context: SelectionContext, corrected: String) -> Bool {
+        guard let liveValue = stringAttribute(context.element, kAXValueAttribute),
+              liveValue == context.value else { return false }
+
+        // Path A: set selected-text attribute directly.
+        let errA = AXUIElementSetAttributeValue(
+            context.element, kAXSelectedTextAttribute as CFString, corrected as CFString)
+        if errA == .success,
+           verify(context.element, range: context.range, expected: corrected) {
+            return true
+        }
+
+        // Re-check liveness before path B (path A may have partially run).
+        guard let liveValue2 = stringAttribute(context.element, kAXValueAttribute),
+              liveValue2 == context.value else { return false }
+
+        // Path B: rewrite the whole value, restore the selection.
+        let ns = context.value as NSString
+        let newValue = ns.replacingCharacters(
+            in: NSRange(location: context.range.location, length: context.range.length),
+            with: corrected)
+        let errB = AXUIElementSetAttributeValue(
+            context.element, kAXValueAttribute as CFString, newValue as CFString)
+        guard errB == .success else { return false }
+        var newRange = CFRange(location: context.range.location, length: corrected.count)
+        if let selValue = AXValueCreate(.cfRange, &newRange) {
+            _ = AXUIElementSetAttributeValue(
+                context.element, kAXSelectedTextRangeAttribute as CFString, selValue)
+        }
+        return verify(context.element,
+                      range: ProbeRange(location: context.range.location, length: corrected.count),
+                      expected: corrected)
+    }
+
     // MARK: - Clipboard fallback probe
 
     /// Simulates Cmd+C in the watched app, reads the pasteboard, restores it.
