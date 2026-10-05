@@ -48,6 +48,24 @@ struct FoundationModelsEngine: EvalEngine {
         return try GenerationSchema(root: root, dependencies: [editItem])
     }
 
+    static func availabilityReason() -> String {
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            return "available"
+        case .unavailable(let reason):
+            switch reason {
+            case .deviceNotEligible:
+                return "device not eligible for Apple Intelligence"
+            case .appleIntelligenceNotEnabled:
+                return "Apple Intelligence is not enabled (System Settings > Apple Intelligence & Siri)"
+            case .modelNotReady:
+                return "on-device model not ready yet (still downloading/preparing — wait and retry)"
+            @unknown default:
+                return "unavailable (unknown reason)"
+            }
+        }
+    }
+
     func correct(text: String) async -> EngineOutput {
         let started = Date()
         func done(_ edits: [AnchoredEdit], _ raw: String, _ ok: Bool, _ err: String?) -> EngineOutput {
@@ -55,7 +73,7 @@ struct FoundationModelsEngine: EvalEngine {
                          latencyMs: Date().timeIntervalSince(started) * 1000, errorMessage: err)
         }
         guard SystemLanguageModel.default.isAvailable else {
-            return done([], "", false, "Apple Foundation Models not available (Apple Intelligence off or unsupported device)")
+            return done([], "", false, "Apple Foundation Models unavailable: \(Self.availabilityReason())")
         }
         do {
             let session = LanguageModelSession(instructions: grammarSystemPrompt)

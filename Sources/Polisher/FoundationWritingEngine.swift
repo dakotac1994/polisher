@@ -42,15 +42,33 @@ final class FoundationWritingEngineImpl {
         return try GenerationSchema(root: root, dependencies: [editItem])
     }
 
+    static func availabilityReason() -> String {
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            return "available"
+        case .unavailable(let reason):
+            switch reason {
+            case .deviceNotEligible:
+                return "device not eligible for Apple Intelligence"
+            case .appleIntelligenceNotEnabled:
+                return "Apple Intelligence is not enabled (System Settings > Apple Intelligence & Siri)"
+            case .modelNotReady:
+                return "on-device model not ready yet (still downloading/preparing — wait and retry)"
+            @unknown default:
+                return "unavailable (unknown reason)"
+            }
+        }
+    }
+
     func status() -> String {
         SystemLanguageModel.default.isAvailable
             ? "Ready (on-device, macOS 26)"
-            : "Apple Intelligence is off or unavailable on this Mac"
+            : "Unavailable: \(Self.availabilityReason())"
     }
 
     func check(text: String, customInstruction: String) async throws -> [AnchoredEdit] {
         guard SystemLanguageModel.default.isAvailable else {
-            throw WritingEngineError.unavailable("Apple Foundation Models unavailable — enable Apple Intelligence, or switch engine in Settings")
+            throw WritingEngineError.unavailable("Apple Foundation Models unavailable: \(Self.availabilityReason()) — or switch engine in Settings")
         }
         var instructions = grammarSystemPrompt
         if !customInstruction.isEmpty { instructions += "\nAdditional instruction: \(customInstruction)" }
