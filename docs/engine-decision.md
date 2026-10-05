@@ -62,3 +62,8 @@ concurrent eval with `…n/total` progress prints.
   pull and eval with `--model gemma4:e4b`; head-to-head vs Qwen under
   prompt v2 decides the default server model while the embedded
   llama.cpp + Gemma 4 engine is built.
+- **Local GGUF already on Aaron's Mac (2026-10-05):** unsloth
+  `gemma-4-E2B-it-UD-Q4_K_XL.gguf` (+ MTP draft) in the Hugging Face
+  cache — reusable today with zero download via
+  `./Tools/run-gemma-local.sh` (llama-server on :8080, the same runtime
+  the shipped app will embed).
