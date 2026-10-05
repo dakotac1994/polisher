@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Swift version
         run: swift --version
@@ -40,7 +40,7 @@ jobs:
           ./Scripts/bundle.sh
 
       - name: Upload app bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Polisher-app
           path: build/Polisher.app.zip
@@ -52,7 +52,7 @@ jobs:
     # they are compile-guarded out on the macos-14 job above.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Swift version
         run: swift --version
