@@ -106,9 +106,10 @@ final class FixInPlaceController {
                 if !dropped.isEmpty {
                     self.logger.log("FixInPlace: dropped anchors: \(dropped)")
                 }
+                let nothingFound = allEdits.isEmpty
                 guard !spans.isEmpty else {
                     await MainActor.run {
-                        self.hud.show(allEdits.isEmpty ? "No issues found ✓" : "Couldn't apply fixes safely — no changes made", seconds: 3)
+                        self.hud.show(nothingFound ? "No issues found ✓" : "Couldn't apply fixes safely — no changes made", seconds: 3)
                         self.running = false
                     }
                     return
