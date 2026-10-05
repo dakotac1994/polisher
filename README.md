@@ -22,12 +22,14 @@ processing on your own Mac. No account, no licensing, no telemetry.
    Expand) to the whole text. **Paste Back** returns the text to the app
    you came from; **Copy** puts it on the clipboard.
 5. **Settings…** (menu bar) chooses the engine:
-   - **Apple Foundation Models** — built into macOS 26, zero download (default)
    - **Local server** — Ollama (`localhost:11434/v1`, model `qwen3.5:4b`),
-     llama-server (8080), or LM Studio (1234)
+     llama-server (8080), or LM Studio (1234) — **default**
+   - **Apple Foundation Models** — built into macOS 26, zero download
+     (requires Apple Intelligence enabled)
 
-The engine decision from the M0 bake-off (`docs/engine-bakeoff.md`) will
-set the long-term default; both engines stay behind the same protocol.
+Engine decision: `docs/engine-decision.md` — embedded llama.cpp + Gemma 4
+is the long-term product engine; both current engines stay behind the
+same protocol.
 
 ## Run the Phase 0 spike (still available)
 

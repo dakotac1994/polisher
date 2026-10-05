@@ -34,10 +34,16 @@ struct OpenAICompatibleEngine: EvalEngine {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 120
+        request.timeoutInterval = 60
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0,
+            // Cap output and disable reasoning modes (Qwen3.5 "thinking"
+            // otherwise burns thousands of tokens before the JSON, which
+            // is why a 200-case sequential run crawls). Servers that
+            // don't know these fields ignore them.
+            "max_tokens": 1024,
+            "reasoning_effort": "none",
             "messages": [
                 ["role": "system", "content": grammarSystemPrompt],
                 ["role": "user", "content": text],

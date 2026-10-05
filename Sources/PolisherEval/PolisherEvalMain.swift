@@ -62,13 +62,36 @@ struct PolisherEval {
         }
 
         print("Running \(corpus.cases.count) cases against \(engine.name)…")
-        var outputs: [EngineOutput] = []
-        outputs.reserveCapacity(corpus.cases.count)
-        for evalCase in corpus.cases {
-            outputs.append(await engine.correct(text: evalCase.text))
+        // Concurrent with ordered results + progress, so long runs show
+        // life instead of silence. Default 4 workers (Ollama/llama.cpp
+        // handle parallel requests fine on Apple Silicon); FM stays
+        // serial by nature of the on-device session.
+        let concurrency = max(1, value(for: "--concurrency").flatMap(Int.init) ?? (engineKind == "fm" ? 1 : 4))
+        var outputs = [EngineOutput?](repeating: nil, count: corpus.cases.count)
+        let total = corpus.cases.count
+        await withTaskGroup(of: (Int, EngineOutput).self) { group in
+            var next = 0
+            var finished = 0
+            func enqueue() {
+                guard next < total else { return }
+                let idx = next
+                next += 1
+                let evalCase = corpus.cases[idx]
+                group.addTask { (idx, await engine.correct(text: evalCase.text)) }
+            }
+            for _ in 0..<min(concurrency, total) { enqueue() }
+            for await (idx, output) in group {
+                outputs[idx] = output
+                finished += 1
+                if finished % 10 == 0 || finished == total {
+                    print("  …\(finished)/\(total)")
+                }
+                enqueue()
+            }
         }
+        let finalOutputs = outputs.map { $0! }
 
-        let report = score(corpus: corpus, engineName: engine.name, outputs: outputs)
+        let report = score(corpus: corpus, engineName: engine.name, outputs: finalOutputs)
         printSummary(report)
 
         if let outPath {

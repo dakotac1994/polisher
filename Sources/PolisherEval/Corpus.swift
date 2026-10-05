@@ -15,7 +15,7 @@ struct EvalCase: Codable {
 }
 
 /// One engine's raw output for one case, before scoring.
-struct EngineOutput {
+struct EngineOutput: Sendable {
     var anchoredEdits: [AnchoredEdit]
     var rawResponse: String
     var parseSucceeded: Bool
@@ -27,7 +27,7 @@ struct EngineOutput {
 /// OpenAICompatibleEngine (llama-server / Ollama / LM Studio / MLX server),
 /// FoundationModelsEngine (macOS 26, guarded — see its file).
 /// The shared prompt and JSON parser live in PolisherCore (Prompt.swift).
-protocol EvalEngine {
+protocol EvalEngine: Sendable {
     var name: String { get }
     func correct(text: String) async -> EngineOutput
 }

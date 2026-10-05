@@ -6,7 +6,7 @@ import Foundation
 /// local models are unreliable at counting character offsets), and
 /// `anchorEdits` converts them to offset-based SpanEdits against the live
 /// text. `applyEdits` then applies them with validation.
-public struct SpanEdit: Equatable, Codable {
+public struct SpanEdit: Equatable, Codable, Sendable {
     public var range: ProbeRange
     public var replacement: String
     public var type: String
@@ -19,7 +19,7 @@ public struct SpanEdit: Equatable, Codable {
 
 /// What an engine returns before anchoring: the exact substring it wants to
 /// change, and what it wants there instead. Empty `original` is invalid.
-public struct AnchoredEdit: Equatable, Codable {
+public struct AnchoredEdit: Equatable, Codable, Sendable {
     public var original: String
     public var replacement: String
     public var type: String

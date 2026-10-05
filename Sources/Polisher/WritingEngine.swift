@@ -13,7 +13,10 @@ final class PolisherSettings {
     }
 
     var engineKind: EngineKind {
-        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .foundationModels }
+        // Default: local server. Apple Intelligence is opt-in per user
+        // (Aaron keeps it disabled), so FM is a Settings choice, not the
+        // out-of-box default. See docs/engine-decision.md.
+        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .http }
         set { defaults.set(newValue.rawValue, forKey: "engineKind") }
     }
     var httpBaseURL: String {
@@ -96,9 +99,13 @@ struct HTTPWritingEngine: WritingEngine {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 120
+        request.timeoutInterval = 60
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model, "temperature": 0,
+            // Cap output + disable reasoning modes (see PolisherEval):
+            // thinking models otherwise stall before answering.
+            "max_tokens": 1024,
+            "reasoning_effort": "none",
             "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
         ])
         let (data, resp) = try await URLSession.shared.data(for: request)
