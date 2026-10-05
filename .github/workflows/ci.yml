@@ -21,6 +21,19 @@ jobs:
       - name: Unit tests
         run: swift test
 
+      - name: Eval harness smoke (noop baseline)
+        run: |
+          .build/debug/PolisherEval --corpus Tests/EvalCorpus/corpus.json \
+            --engine noop --out /tmp/noop-report.json
+          python3 - << 'EOF'
+          import json
+          r = json.load(open("/tmp/noop-report.json"))
+          assert r["corpusCases"] == 200, r["corpusCases"]
+          assert r["falseEditRateClean"] == 0.0, r["falseEditRateClean"]
+          assert r["exactMatchRateErrors"] == 0.0, r["exactMatchRateErrors"]
+          print("noop baseline OK: scorer sanity checks passed")
+          EOF
+
       - name: Bundle app (release)
         run: |
           chmod +x Scripts/bundle.sh

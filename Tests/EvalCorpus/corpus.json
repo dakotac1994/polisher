@@ -1,0 +1,1405 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "errors-001",
+      "category": "errors",
+      "text": "Their going to the office tomorrow to deliver the report.",
+      "expectedText": "They're going to the office tomorrow to deliver the report.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-002",
+      "category": "errors",
+      "text": "Their going to the library tomorrow to deliver the package.",
+      "expectedText": "They're going to the library tomorrow to deliver the package.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-003",
+      "category": "errors",
+      "text": "Their going to the station tomorrow to deliver the invoice.",
+      "expectedText": "They're going to the station tomorrow to deliver the invoice.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-004",
+      "category": "errors",
+      "text": "Their going to the market tomorrow to deliver the draft.",
+      "expectedText": "They're going to the market tomorrow to deliver the draft.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-005",
+      "category": "errors",
+      "text": "Their going to the school tomorrow to deliver the schedule.",
+      "expectedText": "They're going to the school tomorrow to deliver the schedule.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-006",
+      "category": "errors",
+      "text": "Their going to the clinic tomorrow to deliver the proposal.",
+      "expectedText": "They're going to the clinic tomorrow to deliver the proposal.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-007",
+      "category": "errors",
+      "text": "Their going to the warehouse tomorrow to deliver the summary.",
+      "expectedText": "They're going to the warehouse tomorrow to deliver the summary.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-008",
+      "category": "errors",
+      "text": "Their going to the studio tomorrow to deliver the contract.",
+      "expectedText": "They're going to the studio tomorrow to deliver the contract.",
+      "notes": "their/they're"
+    },
+    {
+      "id": "errors-009",
+      "category": "errors",
+      "text": "Its a good idea to send the package before Tuesday.",
+      "expectedText": "It's a good idea to send the package before Tuesday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-010",
+      "category": "errors",
+      "text": "Its a good idea to send the invoice before Wednesday.",
+      "expectedText": "It's a good idea to send the invoice before Wednesday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-011",
+      "category": "errors",
+      "text": "Its a good idea to send the draft before Thursday.",
+      "expectedText": "It's a good idea to send the draft before Thursday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-012",
+      "category": "errors",
+      "text": "Its a good idea to send the schedule before Friday.",
+      "expectedText": "It's a good idea to send the schedule before Friday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-013",
+      "category": "errors",
+      "text": "Its a good idea to send the proposal before Monday.",
+      "expectedText": "It's a good idea to send the proposal before Monday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-014",
+      "category": "errors",
+      "text": "Its a good idea to send the summary before Tuesday.",
+      "expectedText": "It's a good idea to send the summary before Tuesday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-015",
+      "category": "errors",
+      "text": "Its a good idea to send the contract before Wednesday.",
+      "expectedText": "It's a good idea to send the contract before Wednesday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-016",
+      "category": "errors",
+      "text": "Its a good idea to send the checklist before Thursday.",
+      "expectedText": "It's a good idea to send the checklist before Thursday.",
+      "notes": "its/it's"
+    },
+    {
+      "id": "errors-017",
+      "category": "errors",
+      "text": "Your welcome to review the draft whenever you like.",
+      "expectedText": "You're welcome to review the draft whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-018",
+      "category": "errors",
+      "text": "Your welcome to review the schedule whenever you like.",
+      "expectedText": "You're welcome to review the schedule whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-019",
+      "category": "errors",
+      "text": "Your welcome to review the proposal whenever you like.",
+      "expectedText": "You're welcome to review the proposal whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-020",
+      "category": "errors",
+      "text": "Your welcome to review the summary whenever you like.",
+      "expectedText": "You're welcome to review the summary whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-021",
+      "category": "errors",
+      "text": "Your welcome to review the contract whenever you like.",
+      "expectedText": "You're welcome to review the contract whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-022",
+      "category": "errors",
+      "text": "Your welcome to review the checklist whenever you like.",
+      "expectedText": "You're welcome to review the checklist whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-023",
+      "category": "errors",
+      "text": "Your welcome to review the memo whenever you like.",
+      "expectedText": "You're welcome to review the memo whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-024",
+      "category": "errors",
+      "text": "Your welcome to review the report whenever you like.",
+      "expectedText": "You're welcome to review the report whenever you like.",
+      "notes": "your/you're"
+    },
+    {
+      "id": "errors-025",
+      "category": "errors",
+      "text": "Omar went too the warehouse to drop off the proposal.",
+      "expectedText": "Omar went to the warehouse to drop off the proposal.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-026",
+      "category": "errors",
+      "text": "Nina went too the studio to drop off the summary.",
+      "expectedText": "Nina went to the studio to drop off the summary.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-027",
+      "category": "errors",
+      "text": "Paul went too the harbor to drop off the contract.",
+      "expectedText": "Paul went to the harbor to drop off the contract.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-028",
+      "category": "errors",
+      "text": "Sara went too the campus to drop off the checklist.",
+      "expectedText": "Sara went to the campus to drop off the checklist.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-029",
+      "category": "errors",
+      "text": "David went too the office to drop off the memo.",
+      "expectedText": "David went to the office to drop off the memo.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-030",
+      "category": "errors",
+      "text": "Emma went too the library to drop off the report.",
+      "expectedText": "Emma went to the library to drop off the report.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-031",
+      "category": "errors",
+      "text": "Yusuf went too the station to drop off the package.",
+      "expectedText": "Yusuf went to the station to drop off the package.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-032",
+      "category": "errors",
+      "text": "Grace went too the market to drop off the invoice.",
+      "expectedText": "Grace went to the market to drop off the invoice.",
+      "notes": "too/to"
+    },
+    {
+      "id": "errors-033",
+      "category": "errors",
+      "text": "The list of contracts are ready for review on Friday.",
+      "expectedText": "The list of contracts is ready for review on Friday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-034",
+      "category": "errors",
+      "text": "The list of checklists are ready for review on Monday.",
+      "expectedText": "The list of checklists is ready for review on Monday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-035",
+      "category": "errors",
+      "text": "The list of memos are ready for review on Tuesday.",
+      "expectedText": "The list of memos is ready for review on Tuesday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-036",
+      "category": "errors",
+      "text": "The list of reports are ready for review on Wednesday.",
+      "expectedText": "The list of reports is ready for review on Wednesday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-037",
+      "category": "errors",
+      "text": "The list of packages are ready for review on Thursday.",
+      "expectedText": "The list of packages is ready for review on Thursday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-038",
+      "category": "errors",
+      "text": "The list of invoices are ready for review on Friday.",
+      "expectedText": "The list of invoices is ready for review on Friday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-039",
+      "category": "errors",
+      "text": "The list of drafts are ready for review on Monday.",
+      "expectedText": "The list of drafts is ready for review on Monday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-040",
+      "category": "errors",
+      "text": "The list of schedules are ready for review on Tuesday.",
+      "expectedText": "The list of schedules is ready for review on Tuesday.",
+      "notes": "subject-verb agreement"
+    },
+    {
+      "id": "errors-041",
+      "category": "errors",
+      "text": "Please send the the memo to David before you leave.",
+      "expectedText": "Please send the memo to David before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-042",
+      "category": "errors",
+      "text": "Please send the the report to Emma before you leave.",
+      "expectedText": "Please send the report to Emma before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-043",
+      "category": "errors",
+      "text": "Please send the the package to Yusuf before you leave.",
+      "expectedText": "Please send the package to Yusuf before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-044",
+      "category": "errors",
+      "text": "Please send the the invoice to Grace before you leave.",
+      "expectedText": "Please send the invoice to Grace before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-045",
+      "category": "errors",
+      "text": "Please send the the draft to Leo before you leave.",
+      "expectedText": "Please send the draft to Leo before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-046",
+      "category": "errors",
+      "text": "Please send the the schedule to Maria before you leave.",
+      "expectedText": "Please send the schedule to Maria before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-047",
+      "category": "errors",
+      "text": "Please send the the proposal to James before you leave.",
+      "expectedText": "Please send the proposal to James before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-048",
+      "category": "errors",
+      "text": "Please send the the summary to Priya before you leave.",
+      "expectedText": "Please send the summary to Priya before you leave.",
+      "notes": "doubled word"
+    },
+    {
+      "id": "errors-049",
+      "category": "errors",
+      "text": "I dont think Yusuf has finished the invoice yet.",
+      "expectedText": "I don't think Yusuf has finished the invoice yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-050",
+      "category": "errors",
+      "text": "I dont think Grace has finished the draft yet.",
+      "expectedText": "I don't think Grace has finished the draft yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-051",
+      "category": "errors",
+      "text": "I dont think Leo has finished the schedule yet.",
+      "expectedText": "I don't think Leo has finished the schedule yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-052",
+      "category": "errors",
+      "text": "I dont think Maria has finished the proposal yet.",
+      "expectedText": "I don't think Maria has finished the proposal yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-053",
+      "category": "errors",
+      "text": "I dont think James has finished the summary yet.",
+      "expectedText": "I don't think James has finished the summary yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-054",
+      "category": "errors",
+      "text": "I dont think Priya has finished the contract yet.",
+      "expectedText": "I don't think Priya has finished the contract yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-055",
+      "category": "errors",
+      "text": "I dont think Tom has finished the checklist yet.",
+      "expectedText": "I don't think Tom has finished the checklist yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-056",
+      "category": "errors",
+      "text": "I dont think Aisha has finished the memo yet.",
+      "expectedText": "I don't think Aisha has finished the memo yet.",
+      "notes": "missing apostrophe"
+    },
+    {
+      "id": "errors-057",
+      "category": "errors",
+      "text": "yesterday Leo go to the clinic and picked up the schedule.",
+      "expectedText": "Yesterday Leo went to the clinic and picked up the schedule.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-058",
+      "category": "errors",
+      "text": "yesterday Maria go to the warehouse and picked up the proposal.",
+      "expectedText": "Yesterday Maria went to the warehouse and picked up the proposal.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-059",
+      "category": "errors",
+      "text": "yesterday James go to the studio and picked up the summary.",
+      "expectedText": "Yesterday James went to the studio and picked up the summary.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-060",
+      "category": "errors",
+      "text": "yesterday Priya go to the harbor and picked up the contract.",
+      "expectedText": "Yesterday Priya went to the harbor and picked up the contract.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-061",
+      "category": "errors",
+      "text": "yesterday Tom go to the campus and picked up the checklist.",
+      "expectedText": "Yesterday Tom went to the campus and picked up the checklist.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-062",
+      "category": "errors",
+      "text": "yesterday Aisha go to the office and picked up the memo.",
+      "expectedText": "Yesterday Aisha went to the office and picked up the memo.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-063",
+      "category": "errors",
+      "text": "yesterday Ken go to the library and picked up the report.",
+      "expectedText": "Yesterday Ken went to the library and picked up the report.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-064",
+      "category": "errors",
+      "text": "yesterday Lucia go to the station and picked up the package.",
+      "expectedText": "Yesterday Lucia went to the station and picked up the package.",
+      "notes": "capitalization + tense"
+    },
+    {
+      "id": "errors-065",
+      "category": "errors",
+      "text": "Priya bought a apple and a orange at the studio this morning.",
+      "expectedText": "Priya bought an apple and an orange at the studio this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-066",
+      "category": "errors",
+      "text": "Tom bought a apple and a orange at the harbor this morning.",
+      "expectedText": "Tom bought an apple and an orange at the harbor this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-067",
+      "category": "errors",
+      "text": "Aisha bought a apple and a orange at the campus this morning.",
+      "expectedText": "Aisha bought an apple and an orange at the campus this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-068",
+      "category": "errors",
+      "text": "Ken bought a apple and a orange at the office this morning.",
+      "expectedText": "Ken bought an apple and an orange at the office this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-069",
+      "category": "errors",
+      "text": "Lucia bought a apple and a orange at the library this morning.",
+      "expectedText": "Lucia bought an apple and an orange at the library this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-070",
+      "category": "errors",
+      "text": "Omar bought a apple and a orange at the station this morning.",
+      "expectedText": "Omar bought an apple and an orange at the station this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-071",
+      "category": "errors",
+      "text": "Nina bought a apple and a orange at the market this morning.",
+      "expectedText": "Nina bought an apple and an orange at the market this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-072",
+      "category": "errors",
+      "text": "Paul bought a apple and a orange at the school this morning.",
+      "expectedText": "Paul bought an apple and an orange at the school this morning.",
+      "notes": "a/an"
+    },
+    {
+      "id": "errors-073",
+      "category": "errors",
+      "text": "The new checklist is more better than the old one, Aisha said.",
+      "expectedText": "The new checklist is better than the old one, Aisha said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-074",
+      "category": "errors",
+      "text": "The new memo is more better than the old one, Ken said.",
+      "expectedText": "The new memo is better than the old one, Ken said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-075",
+      "category": "errors",
+      "text": "The new report is more better than the old one, Lucia said.",
+      "expectedText": "The new report is better than the old one, Lucia said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-076",
+      "category": "errors",
+      "text": "The new package is more better than the old one, Omar said.",
+      "expectedText": "The new package is better than the old one, Omar said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-077",
+      "category": "errors",
+      "text": "The new invoice is more better than the old one, Nina said.",
+      "expectedText": "The new invoice is better than the old one, Nina said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-078",
+      "category": "errors",
+      "text": "The new draft is more better than the old one, Paul said.",
+      "expectedText": "The new draft is better than the old one, Paul said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-079",
+      "category": "errors",
+      "text": "The new schedule is more better than the old one, Sara said.",
+      "expectedText": "The new schedule is better than the old one, Sara said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "errors-080",
+      "category": "errors",
+      "text": "The new proposal is more better than the old one, David said.",
+      "expectedText": "The new proposal is better than the old one, David said.",
+      "notes": "double comparative"
+    },
+    {
+      "id": "clean-001",
+      "category": "clean",
+      "text": "The draft is ready, and James will bring it to the station on Friday.",
+      "expectedText": "The draft is ready, and James will bring it to the station on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-002",
+      "category": "clean",
+      "text": "Priya sent the schedule yesterday, so we can start on Monday.",
+      "expectedText": "Priya sent the schedule yesterday, so we can start on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-003",
+      "category": "clean",
+      "text": "If the proposal looks good, please sign it and return it to Tom.",
+      "expectedText": "If the proposal looks good, please sign it and return it to Tom.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-004",
+      "category": "clean",
+      "text": "Aisha and I reviewed the summary at the clinic this morning.",
+      "expectedText": "Aisha and I reviewed the summary at the clinic this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-005",
+      "category": "clean",
+      "text": "The meeting at the warehouse starts after lunch on Thursday.",
+      "expectedText": "The meeting at the warehouse starts after lunch on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-006",
+      "category": "clean",
+      "text": "Please let Lucia know when the checklist arrives.",
+      "expectedText": "Please let Lucia know when the checklist arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-007",
+      "category": "clean",
+      "text": "The memo is ready, and Omar will bring it to the harbor on Monday.",
+      "expectedText": "The memo is ready, and Omar will bring it to the harbor on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-008",
+      "category": "clean",
+      "text": "Nina sent the report yesterday, so we can start on Tuesday.",
+      "expectedText": "Nina sent the report yesterday, so we can start on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-009",
+      "category": "clean",
+      "text": "If the package looks good, please sign it and return it to Paul.",
+      "expectedText": "If the package looks good, please sign it and return it to Paul.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-010",
+      "category": "clean",
+      "text": "Sara and I reviewed the invoice at the library this morning.",
+      "expectedText": "Sara and I reviewed the invoice at the library this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-011",
+      "category": "clean",
+      "text": "The meeting at the station starts after lunch on Friday.",
+      "expectedText": "The meeting at the station starts after lunch on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-012",
+      "category": "clean",
+      "text": "Please let Emma know when the schedule arrives.",
+      "expectedText": "Please let Emma know when the schedule arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-013",
+      "category": "clean",
+      "text": "The proposal is ready, and Yusuf will bring it to the school on Tuesday.",
+      "expectedText": "The proposal is ready, and Yusuf will bring it to the school on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-014",
+      "category": "clean",
+      "text": "Grace sent the summary yesterday, so we can start on Wednesday.",
+      "expectedText": "Grace sent the summary yesterday, so we can start on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-015",
+      "category": "clean",
+      "text": "If the contract looks good, please sign it and return it to Leo.",
+      "expectedText": "If the contract looks good, please sign it and return it to Leo.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-016",
+      "category": "clean",
+      "text": "Maria and I reviewed the checklist at the studio this morning.",
+      "expectedText": "Maria and I reviewed the checklist at the studio this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-017",
+      "category": "clean",
+      "text": "The meeting at the harbor starts after lunch on Monday.",
+      "expectedText": "The meeting at the harbor starts after lunch on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-018",
+      "category": "clean",
+      "text": "Please let Priya know when the report arrives.",
+      "expectedText": "Please let Priya know when the report arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-019",
+      "category": "clean",
+      "text": "The package is ready, and Tom will bring it to the office on Wednesday.",
+      "expectedText": "The package is ready, and Tom will bring it to the office on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-020",
+      "category": "clean",
+      "text": "Aisha sent the invoice yesterday, so we can start on Thursday.",
+      "expectedText": "Aisha sent the invoice yesterday, so we can start on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-021",
+      "category": "clean",
+      "text": "If the draft looks good, please sign it and return it to Ken.",
+      "expectedText": "If the draft looks good, please sign it and return it to Ken.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-022",
+      "category": "clean",
+      "text": "Lucia and I reviewed the schedule at the market this morning.",
+      "expectedText": "Lucia and I reviewed the schedule at the market this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-023",
+      "category": "clean",
+      "text": "The meeting at the school starts after lunch on Tuesday.",
+      "expectedText": "The meeting at the school starts after lunch on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-024",
+      "category": "clean",
+      "text": "Please let Nina know when the summary arrives.",
+      "expectedText": "Please let Nina know when the summary arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-025",
+      "category": "clean",
+      "text": "The contract is ready, and Paul will bring it to the warehouse on Thursday.",
+      "expectedText": "The contract is ready, and Paul will bring it to the warehouse on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-026",
+      "category": "clean",
+      "text": "Sara sent the checklist yesterday, so we can start on Friday.",
+      "expectedText": "Sara sent the checklist yesterday, so we can start on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-027",
+      "category": "clean",
+      "text": "If the memo looks good, please sign it and return it to David.",
+      "expectedText": "If the memo looks good, please sign it and return it to David.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-028",
+      "category": "clean",
+      "text": "Emma and I reviewed the report at the campus this morning.",
+      "expectedText": "Emma and I reviewed the report at the campus this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-029",
+      "category": "clean",
+      "text": "The meeting at the office starts after lunch on Wednesday.",
+      "expectedText": "The meeting at the office starts after lunch on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-030",
+      "category": "clean",
+      "text": "Please let Grace know when the invoice arrives.",
+      "expectedText": "Please let Grace know when the invoice arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-031",
+      "category": "clean",
+      "text": "The draft is ready, and Leo will bring it to the station on Friday.",
+      "expectedText": "The draft is ready, and Leo will bring it to the station on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-032",
+      "category": "clean",
+      "text": "Maria sent the schedule yesterday, so we can start on Monday.",
+      "expectedText": "Maria sent the schedule yesterday, so we can start on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-033",
+      "category": "clean",
+      "text": "If the proposal looks good, please sign it and return it to James.",
+      "expectedText": "If the proposal looks good, please sign it and return it to James.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-034",
+      "category": "clean",
+      "text": "Priya and I reviewed the summary at the clinic this morning.",
+      "expectedText": "Priya and I reviewed the summary at the clinic this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-035",
+      "category": "clean",
+      "text": "The meeting at the warehouse starts after lunch on Thursday.",
+      "expectedText": "The meeting at the warehouse starts after lunch on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-036",
+      "category": "clean",
+      "text": "Please let Aisha know when the checklist arrives.",
+      "expectedText": "Please let Aisha know when the checklist arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-037",
+      "category": "clean",
+      "text": "The memo is ready, and Ken will bring it to the harbor on Monday.",
+      "expectedText": "The memo is ready, and Ken will bring it to the harbor on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-038",
+      "category": "clean",
+      "text": "Lucia sent the report yesterday, so we can start on Tuesday.",
+      "expectedText": "Lucia sent the report yesterday, so we can start on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-039",
+      "category": "clean",
+      "text": "If the package looks good, please sign it and return it to Omar.",
+      "expectedText": "If the package looks good, please sign it and return it to Omar.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-040",
+      "category": "clean",
+      "text": "Nina and I reviewed the invoice at the library this morning.",
+      "expectedText": "Nina and I reviewed the invoice at the library this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-041",
+      "category": "clean",
+      "text": "The meeting at the station starts after lunch on Friday.",
+      "expectedText": "The meeting at the station starts after lunch on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-042",
+      "category": "clean",
+      "text": "Please let Sara know when the schedule arrives.",
+      "expectedText": "Please let Sara know when the schedule arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-043",
+      "category": "clean",
+      "text": "The proposal is ready, and David will bring it to the school on Tuesday.",
+      "expectedText": "The proposal is ready, and David will bring it to the school on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-044",
+      "category": "clean",
+      "text": "Emma sent the summary yesterday, so we can start on Wednesday.",
+      "expectedText": "Emma sent the summary yesterday, so we can start on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-045",
+      "category": "clean",
+      "text": "If the contract looks good, please sign it and return it to Yusuf.",
+      "expectedText": "If the contract looks good, please sign it and return it to Yusuf.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-046",
+      "category": "clean",
+      "text": "Grace and I reviewed the checklist at the studio this morning.",
+      "expectedText": "Grace and I reviewed the checklist at the studio this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-047",
+      "category": "clean",
+      "text": "The meeting at the harbor starts after lunch on Monday.",
+      "expectedText": "The meeting at the harbor starts after lunch on Monday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-048",
+      "category": "clean",
+      "text": "Please let Maria know when the report arrives.",
+      "expectedText": "Please let Maria know when the report arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-049",
+      "category": "clean",
+      "text": "The package is ready, and James will bring it to the office on Wednesday.",
+      "expectedText": "The package is ready, and James will bring it to the office on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-050",
+      "category": "clean",
+      "text": "Priya sent the invoice yesterday, so we can start on Thursday.",
+      "expectedText": "Priya sent the invoice yesterday, so we can start on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-051",
+      "category": "clean",
+      "text": "If the draft looks good, please sign it and return it to Tom.",
+      "expectedText": "If the draft looks good, please sign it and return it to Tom.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-052",
+      "category": "clean",
+      "text": "Aisha and I reviewed the schedule at the market this morning.",
+      "expectedText": "Aisha and I reviewed the schedule at the market this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-053",
+      "category": "clean",
+      "text": "The meeting at the school starts after lunch on Tuesday.",
+      "expectedText": "The meeting at the school starts after lunch on Tuesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-054",
+      "category": "clean",
+      "text": "Please let Lucia know when the summary arrives.",
+      "expectedText": "Please let Lucia know when the summary arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-055",
+      "category": "clean",
+      "text": "The contract is ready, and Omar will bring it to the warehouse on Thursday.",
+      "expectedText": "The contract is ready, and Omar will bring it to the warehouse on Thursday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-056",
+      "category": "clean",
+      "text": "Nina sent the checklist yesterday, so we can start on Friday.",
+      "expectedText": "Nina sent the checklist yesterday, so we can start on Friday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-057",
+      "category": "clean",
+      "text": "If the memo looks good, please sign it and return it to Paul.",
+      "expectedText": "If the memo looks good, please sign it and return it to Paul.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-058",
+      "category": "clean",
+      "text": "Sara and I reviewed the report at the campus this morning.",
+      "expectedText": "Sara and I reviewed the report at the campus this morning.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-059",
+      "category": "clean",
+      "text": "The meeting at the office starts after lunch on Wednesday.",
+      "expectedText": "The meeting at the office starts after lunch on Wednesday.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "clean-060",
+      "category": "clean",
+      "text": "Please let Emma know when the invoice arrives.",
+      "expectedText": "Please let Emma know when the invoice arrives.",
+      "notes": "must produce zero edits"
+    },
+    {
+      "id": "markdown-001",
+      "category": "markdown",
+      "text": "Please check the the proposal and run `git status` before Tuesday.",
+      "expectedText": "Please check the proposal and run `git status` before Tuesday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-002",
+      "category": "markdown",
+      "text": "**Tom** dont forget the [summary](https://example.com/summary) link.",
+      "expectedText": "**Tom** don't forget the [summary](https://example.com/summary) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-003",
+      "category": "markdown",
+      "text": "- Their going to update the contract\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the contract\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-004",
+      "category": "markdown",
+      "text": "Please check the the checklist and run `git status` before Friday.",
+      "expectedText": "Please check the checklist and run `git status` before Friday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-005",
+      "category": "markdown",
+      "text": "**Lucia** dont forget the [memo](https://example.com/memo) link.",
+      "expectedText": "**Lucia** don't forget the [memo](https://example.com/memo) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-006",
+      "category": "markdown",
+      "text": "- Their going to update the report\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the report\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-007",
+      "category": "markdown",
+      "text": "Please check the the package and run `git status` before Wednesday.",
+      "expectedText": "Please check the package and run `git status` before Wednesday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-008",
+      "category": "markdown",
+      "text": "**Paul** dont forget the [invoice](https://example.com/invoice) link.",
+      "expectedText": "**Paul** don't forget the [invoice](https://example.com/invoice) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-009",
+      "category": "markdown",
+      "text": "- Their going to update the draft\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the draft\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-010",
+      "category": "markdown",
+      "text": "Please check the the schedule and run `git status` before Monday.",
+      "expectedText": "Please check the schedule and run `git status` before Monday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-011",
+      "category": "markdown",
+      "text": "**Emma** dont forget the [proposal](https://example.com/proposal) link.",
+      "expectedText": "**Emma** don't forget the [proposal](https://example.com/proposal) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-012",
+      "category": "markdown",
+      "text": "- Their going to update the summary\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the summary\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-013",
+      "category": "markdown",
+      "text": "Please check the the contract and run `git status` before Thursday.",
+      "expectedText": "Please check the contract and run `git status` before Thursday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-014",
+      "category": "markdown",
+      "text": "**Leo** dont forget the [checklist](https://example.com/checklist) link.",
+      "expectedText": "**Leo** don't forget the [checklist](https://example.com/checklist) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-015",
+      "category": "markdown",
+      "text": "- Their going to update the memo\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the memo\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-016",
+      "category": "markdown",
+      "text": "Please check the the report and run `git status` before Tuesday.",
+      "expectedText": "Please check the report and run `git status` before Tuesday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-017",
+      "category": "markdown",
+      "text": "**Priya** dont forget the [package](https://example.com/package) link.",
+      "expectedText": "**Priya** don't forget the [package](https://example.com/package) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-018",
+      "category": "markdown",
+      "text": "- Their going to update the invoice\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the invoice\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-019",
+      "category": "markdown",
+      "text": "Please check the the draft and run `git status` before Friday.",
+      "expectedText": "Please check the draft and run `git status` before Friday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-020",
+      "category": "markdown",
+      "text": "**Ken** dont forget the [schedule](https://example.com/schedule) link.",
+      "expectedText": "**Ken** don't forget the [schedule](https://example.com/schedule) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-021",
+      "category": "markdown",
+      "text": "- Their going to update the proposal\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the proposal\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-022",
+      "category": "markdown",
+      "text": "Please check the the summary and run `git status` before Wednesday.",
+      "expectedText": "Please check the summary and run `git status` before Wednesday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-023",
+      "category": "markdown",
+      "text": "**Nina** dont forget the [contract](https://example.com/contract) link.",
+      "expectedText": "**Nina** don't forget the [contract](https://example.com/contract) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-024",
+      "category": "markdown",
+      "text": "- Their going to update the checklist\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the checklist\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-025",
+      "category": "markdown",
+      "text": "Please check the the memo and run `git status` before Monday.",
+      "expectedText": "Please check the memo and run `git status` before Monday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-026",
+      "category": "markdown",
+      "text": "**David** dont forget the [report](https://example.com/report) link.",
+      "expectedText": "**David** don't forget the [report](https://example.com/report) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-027",
+      "category": "markdown",
+      "text": "- Their going to update the package\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the package\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-028",
+      "category": "markdown",
+      "text": "Please check the the invoice and run `git status` before Thursday.",
+      "expectedText": "Please check the invoice and run `git status` before Thursday.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-029",
+      "category": "markdown",
+      "text": "**Grace** dont forget the [draft](https://example.com/draft) link.",
+      "expectedText": "**Grace** don't forget the [draft](https://example.com/draft) link.",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "markdown-030",
+      "category": "markdown",
+      "text": "- Their going to update the schedule\n- Run `make test` when your ready",
+      "expectedText": "- They're going to update the schedule\n- Run `make test` when you're ready",
+      "notes": "code/link/bold spans must survive byte-identical"
+    },
+    {
+      "id": "protected-001",
+      "category": "protected",
+      "text": "Dr. Amara Osei will present the Q3 results on March 4, 2026.",
+      "expectedText": "Dr. Amara Osei will present the Q3 results on March 4, 2026.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-002",
+      "category": "protected",
+      "text": "The invoice total is $1,250.50, due within 30 days.",
+      "expectedText": "The invoice total is $1,250.50, due within 30 days.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-003",
+      "category": "protected",
+      "text": "Version 2.14.0 ships on 2026-11-02 with build 4091.",
+      "expectedText": "Version 2.14.0 ships on 2026-11-02 with build 4091.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-004",
+      "category": "protected",
+      "text": "Contact support@example.com or call +1 (415) 555-0132 for help.",
+      "expectedText": "Contact support@example.com or call +1 (415) 555-0132 for help.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-005",
+      "category": "protected",
+      "text": "The discount is 12.5% for orders over €2,000 this quarter.",
+      "expectedText": "The discount is 12.5% for orders over €2,000 this quarter.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-006",
+      "category": "protected",
+      "text": "Mr. Ken Watanabe arrived at 9:45 a.m. with the signed NDA.",
+      "expectedText": "Mr. Ken Watanabe arrived at 9:45 a.m. with the signed NDA.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-007",
+      "category": "protected",
+      "text": "The file report_final_v3.pdf is 18.4 MB and has 212 pages.",
+      "expectedText": "The file report_final_v3.pdf is 18.4 MB and has 212 pages.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-008",
+      "category": "protected",
+      "text": "Our meeting moved from Room 4B to Room 12A on the 5th floor.",
+      "expectedText": "Our meeting moved from Room 4B to Room 12A on the 5th floor.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-009",
+      "category": "protected",
+      "text": "The API returned HTTP 200 in 143 ms for request id 8f3c2a.",
+      "expectedText": "The API returned HTTP 200 in 143 ms for request id 8f3c2a.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-010",
+      "category": "protected",
+      "text": "She scored 98.6 on the exam, ranking 3rd out of 1,240 students.",
+      "expectedText": "She scored 98.6 on the exam, ranking 3rd out of 1,240 students.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-011",
+      "category": "protected",
+      "text": "The train leaves at 17:20 and arrives at 21:05 the same day.",
+      "expectedText": "The train leaves at 17:20 and arrives at 21:05 the same day.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-012",
+      "category": "protected",
+      "text": "ISBN 978-3-16-148410-0 is printed on the back cover.",
+      "expectedText": "ISBN 978-3-16-148410-0 is printed on the back cover.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-013",
+      "category": "protected",
+      "text": "The coordinates are 37.7749° N, 122.4194° W.",
+      "expectedText": "The coordinates are 37.7749° N, 122.4194° W.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-014",
+      "category": "protected",
+      "text": "He saved $300 by booking on January 15 instead of February 2.",
+      "expectedText": "He saved $300 by booking on January 15 instead of February 2.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-015",
+      "category": "protected",
+      "text": "The ratio improved from 1:4 to 1:2.5 over six months.",
+      "expectedText": "The ratio improved from 1:4 to 1:2.5 over six months.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-016",
+      "category": "protected",
+      "text": "Unit 7 covers sections 3.1 through 3.4 of the handbook.",
+      "expectedText": "Unit 7 covers sections 3.1 through 3.4 of the handbook.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-017",
+      "category": "protected",
+      "text": "The package weighs 2.75 kg and measures 40 × 30 × 15 cm.",
+      "expectedText": "The package weighs 2.75 kg and measures 40 × 30 × 15 cm.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-018",
+      "category": "protected",
+      "text": "Her license plate is 7XYZ204, registered in California.",
+      "expectedText": "Her license plate is 7XYZ204, registered in California.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-019",
+      "category": "protected",
+      "text": "The event runs from 2026-10-04 to 2026-10-06 in Los Angeles.",
+      "expectedText": "The event runs from 2026-10-04 to 2026-10-06 in Los Angeles.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "protected-020",
+      "category": "protected",
+      "text": "Temperatures will reach 29°C (84°F) by Saturday afternoon.",
+      "expectedText": "Temperatures will reach 29°C (84°F) by Saturday afternoon.",
+      "notes": "names/numbers/dates must not change; zero edits expected"
+    },
+    {
+      "id": "long-001",
+      "category": "long",
+      "text": "Their going to send the report on Friday, and its ready for review now. The team worked hard on it, and Maria dont want any mistakes in the final version. Please check it one more time before we share it with the client.",
+      "expectedText": "They're going to send the report on Friday, and it's ready for review now. The team worked hard on it, and Maria doesn't want any mistakes in the final version. Please check it one more time before we share it with the client.",
+      "notes": "multi-error paragraph"
+    },
+    {
+      "id": "long-002",
+      "category": "long",
+      "text": "Yesterday we go to the office early because the the system was down. Ken fixed it quickly, but we loose two hours of work. The schedule for next week are already full.",
+      "expectedText": "Yesterday we went to the office early because the system was down. Ken fixed it quickly, but we lost two hours of work. The schedule for next week is already full.",
+      "notes": "multi-error paragraph"
+    },
+    {
+      "id": "long-003",
+      "category": "long",
+      "text": "Thank you for your email, I really appreciate it. Your absolutely right that the proposal needs more detail. I will send a updated version tomorrow morning, and we can discuss it on Thursday.",
+      "expectedText": "Thank you for your email, I really appreciate it. You're absolutely right that the proposal needs more detail. I will send an updated version tomorrow morning, and we can discuss it on Thursday.",
+      "notes": "multi-error paragraph"
+    },
+    {
+      "id": "long-004",
+      "category": "long",
+      "text": "The new library opens next month, and its going to be great. Students can borrow books, use the computers, and study their with friends. Its a place the whole town has wanted for years.",
+      "expectedText": "The new library opens next month, and it's going to be great. Students can borrow books, use the computers, and study there with friends. It's a place the whole town has wanted for years.",
+      "notes": "multi-error paragraph"
+    },
+    {
+      "id": "long-005",
+      "category": "long",
+      "text": "Please remember to water the plants while I am away. Their on the balcony, and they need water every day. You dont have to do anything else, the cats is already fed.",
+      "expectedText": "Please remember to water the plants while I am away. They're on the balcony, and they need water every day. You don't have to do anything else, the cats are already fed.",
+      "notes": "multi-error paragraph"
+    },
+    {
+      "id": "long-006",
+      "category": "long",
+      "text": "Lucia said their going to finish the package by Wednesday. Its almost done, but the last section needs work. Please dont send it until Lucia has checked it twice.",
+      "expectedText": "Lucia said they're going to finish the package by Wednesday. It's almost done, but the last section needs work. Please don't send it until Lucia has checked it twice.",
+      "notes": "multi-error paragraph (templated)"
+    },
+    {
+      "id": "long-007",
+      "category": "long",
+      "text": "Omar said their going to finish the invoice by Thursday. Its almost done, but the last section needs work. Please dont send it until Omar has checked it twice.",
+      "expectedText": "Omar said they're going to finish the invoice by Thursday. It's almost done, but the last section needs work. Please don't send it until Omar has checked it twice.",
+      "notes": "multi-error paragraph (templated)"
+    },
+    {
+      "id": "long-008",
+      "category": "long",
+      "text": "Nina said their going to finish the draft by Friday. Its almost done, but the last section needs work. Please dont send it until Nina has checked it twice.",
+      "expectedText": "Nina said they're going to finish the draft by Friday. It's almost done, but the last section needs work. Please don't send it until Nina has checked it twice.",
+      "notes": "multi-error paragraph (templated)"
+    },
+    {
+      "id": "long-009",
+      "category": "long",
+      "text": "Paul said their going to finish the schedule by Monday. Its almost done, but the last section needs work. Please dont send it until Paul has checked it twice.",
+      "expectedText": "Paul said they're going to finish the schedule by Monday. It's almost done, but the last section needs work. Please don't send it until Paul has checked it twice.",
+      "notes": "multi-error paragraph (templated)"
+    },
+    {
+      "id": "long-010",
+      "category": "long",
+      "text": "Sara said their going to finish the proposal by Tuesday. Its almost done, but the last section needs work. Please dont send it until Sara has checked it twice.",
+      "expectedText": "Sara said they're going to finish the proposal by Tuesday. It's almost done, but the last section needs work. Please don't send it until Sara has checked it twice.",
+      "notes": "multi-error paragraph (templated)"
+    }
+  ]
+}

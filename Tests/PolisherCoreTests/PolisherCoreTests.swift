@@ -46,4 +46,58 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertEqual(axErrorName(-25213), "parameterizedAttributeUnsupported")
         XCTAssertEqual(axErrorName(-99999), "unknown(-99999)")
     }
+
+    // MARK: Edits
+
+    func testOccurrences() {
+        XCTAssertEqual(occurrences(of: "the", in: "the cat and the dog").count, 2)
+        XCTAssertEqual(occurrences(of: "xyz", in: "abc"), [])
+        XCTAssertEqual(occurrences(of: "", in: "abc"), [])
+    }
+
+    func testAnchorAndApply() {
+        let text = "Their going to the park tomorrow."
+        let (edits, dropped) = anchorEdits(
+            [AnchoredEdit(original: "Their", replacement: "They're")], in: text)
+        XCTAssertTrue(dropped.isEmpty)
+        XCTAssertEqual(applyEdits(edits, to: text), "They're going to the park tomorrow.")
+    }
+
+    func testAnchorRepeatedConsumesInOrder() {
+        let text = "the dog chased the cat"
+        let (edits, _) = anchorEdits([
+            AnchoredEdit(original: "the", replacement: "The"),
+            AnchoredEdit(original: "the", replacement: "a"),
+        ], in: text)
+        XCTAssertEqual(edits.count, 2)
+        XCTAssertEqual(applyEdits(edits, to: text), "The dog chased a cat")
+    }
+
+    func testAnchorNotFoundDropped() {
+        let (edits, dropped) = anchorEdits(
+            [AnchoredEdit(original: "missing", replacement: "x")], in: "hello world")
+        XCTAssertTrue(edits.isEmpty)
+        XCTAssertEqual(dropped.count, 1)
+    }
+
+    func testSurroundingTextUnchanged() {
+        // Corruption guardrail: bytes outside edited ranges must be identical.
+        let text = "Please send the the report to Maria on Friday."
+        let (edits, _) = anchorEdits(
+            [AnchoredEdit(original: "the the", replacement: "the")], in: text)
+        let applied = applyEdits(edits, to: text)
+        XCTAssertEqual(applied, "Please send the report to Maria on Friday.")
+    }
+
+    func testChangeRatioGuard() {
+        let text = "Short text."
+        let edits = [SpanEdit(range: ProbeRange(location: 0, length: 10), replacement: "Completely different sentence here")]
+        XCTAssertNil(applyEdits(edits, to: text))
+    }
+
+    func testLevenshtein() {
+        XCTAssertEqual(levenshtein("kitten", "sitting"), 3)
+        XCTAssertEqual(levenshtein("", "abc"), 3)
+        XCTAssertEqual(levenshtein("same", "same"), 0)
+    }
 }

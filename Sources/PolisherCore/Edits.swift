@@ -1,0 +1,165 @@
+import Foundation
+
+/// A single grammar/fluency correction against a specific text.
+///
+/// Engines return edits anchored by the exact `original` substring (small
+/// local models are unreliable at counting character offsets), and
+/// `anchorEdits` converts them to offset-based SpanEdits against the live
+/// text. `applyEdits` then applies them with validation.
+public struct SpanEdit: Equatable, Codable {
+    public var range: ProbeRange
+    public var replacement: String
+    public var type: String
+    public init(range: ProbeRange, replacement: String, type: String = "grammar") {
+        self.range = range
+        self.replacement = replacement
+        self.type = type
+    }
+}
+
+/// What an engine returns before anchoring: the exact substring it wants to
+/// change, and what it wants there instead. Empty `original` is invalid.
+public struct AnchoredEdit: Equatable, Codable {
+    public var original: String
+    public var replacement: String
+    public var type: String
+    public init(original: String, replacement: String, type: String = "grammar") {
+        self.original = original
+        self.replacement = replacement
+        self.type = type
+    }
+}
+
+public enum EditValidationError: Error, Equatable {
+    case anchorNotFound(String)
+    case anchorAmbiguousHandled
+    case overlap
+    case staleRange
+    case changeRatioExceeded(Double)
+    case noOpEdit(String)
+}
+
+/// Find every Character-offset range where `needle` occurs in `haystack`.
+public func occurrences(of needle: String, in haystack: String) -> [ProbeRange] {
+    guard !needle.isEmpty else { return [] }
+    let hay = Array(haystack)
+    let ndl = Array(needle)
+    guard ndl.count <= hay.count else { return [] }
+    var results: [ProbeRange] = []
+    var i = 0
+    while i + ndl.count <= hay.count {
+        if Array(hay[i..<(i + ndl.count)]) == ndl {
+            results.append(ProbeRange(location: i, length: ndl.count))
+            i += max(ndl.count, 1)
+        } else {
+            i += 1
+        }
+    }
+    return results
+}
+
+/// Convert anchored edits to span edits against `text`.
+///
+/// - Anchors that don't occur are dropped and reported.
+/// - Repeated anchors consume occurrences in order (first edit takes the
+///   first occurrence, second edit the next, ...).
+/// - Overlapping span edits are dropped (later one loses) and reported.
+public func anchorEdits(
+    _ anchored: [AnchoredEdit], in text: String
+) -> (edits: [SpanEdit], dropped: [String]) {
+    var dropped: [String] = []
+    var usedByAnchor: [String: Int] = [:]
+    var spans: [SpanEdit] = []
+
+    for edit in anchored {
+        if edit.original == edit.replacement {
+            dropped.append("no-op edit dropped: \(edit.original)")
+            continue
+        }
+        let all = occurrences(of: edit.original, in: text)
+        let used = usedByAnchor[edit.original, default: 0]
+        guard used < all.count else {
+            dropped.append("anchor not found: \(edit.original)")
+            continue
+        }
+        usedByAnchor[edit.original] = used + 1
+        spans.append(SpanEdit(range: all[used], replacement: edit.replacement, type: edit.type))
+    }
+
+    spans.sort { $0.range.location < $1.range.location }
+    var accepted: [SpanEdit] = []
+    var lastEnd = -1
+    for span in spans {
+        if span.range.location < lastEnd {
+            dropped.append("overlapping edit dropped at \(span.range.location)")
+            continue
+        }
+        accepted.append(span)
+        lastEnd = span.range.location + span.range.length
+    }
+    return (accepted, dropped)
+}
+
+/// Validate a batch of span edits against the text they were computed for.
+/// Grammar tasks that rewrite more than `maxChangeRatio` of the text are
+/// rejected wholesale — over-correction is worse than silence.
+public func validateEdits(
+    _ edits: [SpanEdit], in text: String, maxChangeRatio: Double = 0.30
+) -> Result<[SpanEdit], EditValidationError> {
+    let count = text.count
+    var lastEnd = -1
+    var changedChars = 0
+    let sorted = edits.sorted { $0.range.location < $1.range.location }
+    for edit in sorted {
+        let r = edit.range
+        guard r.location >= 0, r.location + r.length <= count else {
+            return .failure(.staleRange)
+        }
+        if r.location < lastEnd { return .failure(.overlap) }
+        lastEnd = r.location + r.length
+        changedChars += r.length
+    }
+    if count > 0 {
+        let ratio = Double(changedChars) / Double(count)
+        if ratio > maxChangeRatio { return .failure(.changeRatioExceeded(ratio)) }
+    }
+    return .success(sorted)
+}
+
+/// Apply validated span edits to `text`. Returns nil if validation fails.
+/// After applying, the caller should confirm the result differs from the
+/// input only inside the edited ranges (the tests do exactly this).
+public func applyEdits(_ edits: [SpanEdit], to text: String) -> String? {
+    switch validateEdits(edits, in: text) {
+    case .failure:
+        return nil
+    case .success(let sorted):
+        var chars = Array(text)
+        // Apply back-to-front so earlier offsets stay valid.
+        for edit in sorted.reversed() {
+            let r = edit.range
+            chars.replaceSubrange(r.location..<(r.location + r.length), with: Array(edit.replacement))
+        }
+        return String(chars)
+    }
+}
+
+/// Character-level Levenshtein distance. Corpus paragraphs are short, so the
+/// O(n*m) table is fine, and the scorer uses it to measure "closer to the
+/// expected text than the original was".
+public func levenshtein(_ a: String, _ b: String) -> Int {
+    let aChars = Array(a), bChars = Array(b)
+    if aChars.isEmpty { return bChars.count }
+    if bChars.isEmpty { return aChars.count }
+    var previous = Array(0...bChars.count)
+    var current = [Int](repeating: 0, count: bChars.count + 1)
+    for i in 1...aChars.count {
+        current[0] = i
+        for j in 1...bChars.count {
+            let cost = aChars[i - 1] == bChars[j - 1] ? 0 : 1
+            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+        }
+        swap(&previous, &current)
+    }
+    return previous[bChars.count]
+}
