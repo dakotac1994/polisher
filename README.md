@@ -4,12 +4,13 @@ A **personal, local-first** macOS writing assistant in the Refine class:
 grammar/fluency suggestions inside the apps you already write in, with all
 processing on your own Mac. No account, no licensing, no telemetry.
 
-> **Status: M3 — Inline suggestions (v0.4).** Phase 0 (AX spike) verified on a
+> **Status: M4 — Polish (v1.0).** Phase 0 (AX spike) verified on a
 > real Mac; Milestone 0 shipped the eval corpus + harness and the engine
 > decision (Gemma 4 via llama.cpp). M1 added the Floating Editor, M2 added
-> Fix in Place (⌘⇧F) with zero-download local-model discovery. This build
-> adds inline suggestions: wavy underlines while you type + a suggestion
-> card (⌘⇧J).
+> Fix in Place (⌘⇧F) with zero-download local-model discovery, M3 added
+> inline suggestions (⌘⇧I) with a suggestion card (⌘⇧J). This build adds
+> the v1.0 polish: dictionary, per-app instructions, explain-on-demand,
+> local-only stats, first-run onboarding, and the app-compat matrix.
 
 ## Inline suggestions (new in v0.4)
 
@@ -18,11 +19,26 @@ processing on your own Mac. No account, no licensing, no telemetry.
    paragraph around the caret and draws wavy underlines beneath each
    suggested correction (underlines are click-through and cosmetic).
 3. Press **⌘⇧J** to open the suggestion card: each row shows
-   `original → replacement` with its own **Apply**, plus **Apply All**
-   and **Dismiss**. Applying re-validates the live text first and
-   verifies the write; the card refreshes as fixes land.
+   `original → replacement` with its own **Apply** and **Why?** buttons,
+   plus **Apply All** and **Dismiss**. Applying re-validates the live text
+   first and verifies the write; the card refreshes as fixes land.
 4. Underlines hide the moment focus changes, the window moves, or the
    text changes — they're recomputed on the next typing pause.
+
+## v1.0 polish
+
+- **Dictionary** (Settings): words Polisher must never edit, even if they
+  look wrong. Appended to the grammar prompt for every check.
+- **Per-app instructions** (Settings): extra instructions keyed by app
+  bundle ID, combined with your global custom instruction.
+- **Why?** buttons on the suggestion card: one-tap, one-or-two-sentence
+  explanation of the rule behind a fix (a separate lazy engine call).
+- **Local stats** (Settings): checks run, fixes applied, suggestions
+  dismissed — counts only, never your text. Nothing leaves the Mac.
+- **First-run onboarding**: Accessibility → local model → try-it, shown
+  once (re-openable from the menu).
+- **App compatibility matrix** (`docs/app-compat-matrix.md`): what's
+  proven where, from the v0.4 local-agent test report.
 
 ## Fix in Place (new in v0.3)
 

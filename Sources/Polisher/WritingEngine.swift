@@ -34,7 +34,61 @@ final class PolisherSettings {
         set { defaults.set(newValue, forKey: "customInstruction") }
     }
 
+    /// Personal dictionary: words/phrases the engine must never edit,
+    /// even if they look misspelled. Appended to the grammar prompt.
+    var dictionaryWords: [String] {
+        get { defaults.stringArray(forKey: "dictionaryWords") ?? [] }
+        set { defaults.set(newValue, forKey: "dictionaryWords") }
+    }
+
+    /// Per-app instructions, keyed by bundle ID
+    /// (e.g. "com.apple.TextEdit"). Combined with the global instruction.
+    var perAppInstructions: [String: String] {
+        get { (defaults.dictionary(forKey: "perAppInstructions") as? [String: String]) ?? [:] }
+        set { defaults.set(newValue, forKey: "perAppInstructions") }
+    }
+
+    /// Instruction for a check in a given app: global + per-app.
+    func effectiveInstruction(forBundleID bundleID: String?) -> String {
+        var parts: [String] = []
+        if !customInstruction.isEmpty { parts.append(customInstruction) }
+        if let id = bundleID,
+           let appInstruction = perAppInstructions[id]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !appInstruction.isEmpty {
+            parts.append("For this app (\(id)): \(appInstruction)")
+        }
+        return parts.joined(separator: "\n")
+    }
+
+    // MARK: - Local-only stats (counts, never text)
+
+    func incrementStat(_ key: String, by amount: Int = 1) {
+        defaults.set(defaults.integer(forKey: key) + amount, forKey: key)
+    }
+    var statChecks: Int { defaults.integer(forKey: "statChecks") }
+    var statApplies: Int { defaults.integer(forKey: "statApplies") }
+    var statDismisses: Int { defaults.integer(forKey: "statDismisses") }
+    func resetStats() {
+        for key in ["statChecks", "statApplies", "statDismisses"] {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    var didOnboard: Bool {
+        get { defaults.bool(forKey: "didOnboard") }
+        set { defaults.set(newValue, forKey: "didOnboard") }
+    }
+
     private init() {}
+}
+
+/// Grammar prompt plus the user's extras: personal dictionary (never-edit
+/// words) and the effective instruction. App-only: the eval harness keeps
+/// using the bare `grammarSystemPrompt` so corpus numbers stay comparable.
+func grammarSystemWithExtras(customInstruction: String) -> String {
+    buildGrammarSystemPrompt(
+        dictionary: PolisherSettings.shared.dictionaryWords,
+        customInstruction: customInstruction)
 }
 
 /// What the Floating Editor needs from an engine. The M0 bake-off winner
@@ -46,6 +100,9 @@ protocol WritingEngine {
     func status() async -> String
     func check(text: String, customInstruction: String) async throws -> [AnchoredEdit]
     func rewrite(text: String, instruction: String) async throws -> String
+    /// One or two sentences explaining why an edit is correct. Lazy —
+    /// only called when the user taps "Why?".
+    func explain(original: String, replacement: String, context: String) async throws -> String
 }
 
 enum WritingEngineError: Error, LocalizedError {
@@ -130,8 +187,7 @@ struct HTTPWritingEngine: WritingEngine {
     }
 
     func check(text: String, customInstruction: String) async throws -> [AnchoredEdit] {
-        var system = grammarSystemPrompt
-        if !customInstruction.isEmpty { system += "\nAdditional instruction: \(customInstruction)" }
+        let system = grammarSystemWithExtras(customInstruction: customInstruction)
         let raw = try await chat(system: system, user: text)
         guard let edits = parseEditsJSON(raw) else {
             throw WritingEngineError.badResponse("not valid edits JSON")
@@ -142,6 +198,13 @@ struct HTTPWritingEngine: WritingEngine {
     func rewrite(text: String, instruction: String) async throws -> String {
         let system = "You rewrite text. \(instruction) Preserve all names, numbers, dates, URLs, code, and Markdown formatting. Return ONLY the rewritten text, no commentary."
         return try await chat(system: system, user: text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func explain(original: String, replacement: String, context: String) async throws -> String {
+        let system = "You explain grammar corrections. In one or two short sentences, say which rule makes the correction right. No preamble, no hedging."
+        let user = "Text: \(context)\nCorrection: \"\(original)\" → \"\(replacement)\"\nWhy is this correction right?"
+        return try await chat(system: system, user: user)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

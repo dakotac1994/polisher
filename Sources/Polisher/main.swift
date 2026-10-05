@@ -22,6 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var fixer = FixInPlaceController(probe: engine, logger: logger)
     private lazy var inline = InlineSuggestionController(probe: engine, logger: logger)
     private lazy var settings = SettingsController()
+    private lazy var onboarding: OnboardingController = {
+        let controller = OnboardingController()
+        controller.onRequestAccessibility = { [weak self] in self?.requestAccessibility() }
+        return controller
+    }()
     private var statusItem: NSStatusItem?
     private var inlineMenuItem: NSMenuItem?
     private var logWindow: NSWindow?
@@ -44,6 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // with inlineEnabled=1 in defaults, checks must run without
         // waiting for the first ⌘⇧I toggle.
         _ = inline
+
+        if !PolisherSettings.shared.didOnboard {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.onboarding.show()
+            }
+        }
         if let url = logger.logFileURL {
             logger.log("Log file: \(url.path)")
             logger.log("JSON lines: \(logger.jsonlFileURL?.path ?? "?")")
@@ -72,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Show Log Window  (⌘⇧L)", action: #selector(showLog), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Open Log Folder", action: #selector(openLogFolder), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Show Onboarding…", action: #selector(showOnboarding), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Request Accessibility Permission…", action: #selector(requestAccessibility), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Polisher", action: #selector(quit), keyEquivalent: "q"))
@@ -189,6 +201,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openSettings() {
         settings.onSaved = { [weak self] in self?.editor.refreshStatus() }
         settings.show()
+    }
+
+    @objc private func showOnboarding() {
+        onboarding.show()
     }
 
     @objc private func probeNow() { engine.probeNow(reason: "manual-hotkey") }

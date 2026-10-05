@@ -70,8 +70,7 @@ final class FoundationWritingEngineImpl {
         guard SystemLanguageModel.default.isAvailable else {
             throw WritingEngineError.unavailable("Apple Foundation Models unavailable: \(Self.availabilityReason()) — or switch engine in Settings")
         }
-        var instructions = grammarSystemPrompt
-        if !customInstruction.isEmpty { instructions += "\nAdditional instruction: \(customInstruction)" }
+        var instructions = grammarSystemWithExtras(customInstruction: customInstruction)
         let session = LanguageModelSession(instructions: instructions)
         let response = try await session.respond(to: text, schema: Self.editsSchema())
         let raw = response.content.jsonString
@@ -89,6 +88,18 @@ final class FoundationWritingEngineImpl {
             instructions: "You rewrite text. \(instruction) Preserve all names, numbers, dates, URLs, code, and Markdown formatting. Return ONLY the rewritten text, no commentary."
         )
         let response = try await session.respond(to: text)
+        return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func explain(original: String, replacement: String, context: String) async throws -> String {
+        guard SystemLanguageModel.default.isAvailable else {
+            throw WritingEngineError.unavailable("Apple Foundation Models unavailable")
+        }
+        let session = LanguageModelSession(
+            instructions: "You explain grammar corrections. In one or two short sentences, say which rule makes the correction right. No preamble, no hedging."
+        )
+        let response = try await session.respond(
+            to: "Text: \(context)\nCorrection: \"\(original)\" → \"\(replacement)\"\nWhy is this correction right?")
         return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
@@ -122,6 +133,15 @@ struct FoundationWritingEngine: WritingEngine {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             return try await FoundationWritingEngineImpl().rewrite(text: text, instruction: instruction)
+        }
+        #endif
+        throw WritingEngineError.unavailable("Apple Foundation Models requires macOS 26+")
+    }
+
+    func explain(original: String, replacement: String, context: String) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            return try await FoundationWritingEngineImpl().explain(original: original, replacement: replacement, context: context)
         }
         #endif
         throw WritingEngineError.unavailable("Apple Foundation Models requires macOS 26+")

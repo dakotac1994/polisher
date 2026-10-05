@@ -33,6 +33,7 @@ final class InlineSuggestionController: NSObject {
     private var suggestions: [InlineSuggestion] = []
     private var underlineWindows: [NSWindow] = []
     private var checkedValue: String = ""
+    private var checkedParagraph: String = ""
     /// The paragraph text the currently-drawn underlines belong to.
     /// Underlines are only cleared when the paragraph actually changes —
     /// a re-check that finds nothing in a *different* paragraph must not
@@ -110,9 +111,13 @@ final class InlineSuggestionController: NSObject {
 
             let settings = PolisherSettings.shared
             let engine = makeWritingEngine()
+            let instruction = await MainActor.run {
+                settings.effectiveInstruction(forBundleID: self.probe.watchedBundleID)
+            }
             let anchored: [AnchoredEdit]
             do {
-                anchored = try await engine.check(text: paragraph, customInstruction: settings.customInstruction)
+                settings.incrementStat("statChecks")
+                anchored = try await engine.check(text: paragraph, customInstruction: instruction)
             } catch {
                 await MainActor.run { self.logger.log("Inline check failed: \(error.localizedDescription)") }
                 return
@@ -160,6 +165,7 @@ final class InlineSuggestionController: NSObject {
                 }
                 self.lastCheckedParagraph = paragraph
                 self.checkedValue = context.value
+                self.checkedParagraph = paragraph
                 self.suggestions = items
                 self.underlinesParagraph = paragraph
                 self.drawUnderlines(reason: "new suggestions")
@@ -254,6 +260,11 @@ final class InlineSuggestionController: NSObject {
             apply.bezelStyle = .rounded
             row.addArrangedSubview(apply)
 
+            let why = NSButton(title: "Why?", target: self, action: #selector(explainSuggestion(_:)))
+            why.tag = index
+            why.bezelStyle = .rounded
+            row.addArrangedSubview(why)
+
             stack.addArrangedSubview(row)
         }
 
@@ -317,8 +328,61 @@ final class InlineSuggestionController: NSObject {
     }
 
     @objc private func dismissCard() {
+        PolisherSettings.shared.incrementStat("statDismisses", by: suggestions.count)
         cardPanel?.orderOut(nil)
         cardPanel = nil
+    }
+
+    @objc private func explainSuggestion(_ sender: NSButton) {
+        let index = sender.tag
+        guard suggestions.indices.contains(index) else { return }
+        let item = suggestions[index]
+        let paragraph = checkedParagraph
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let text = try await makeWritingEngine().explain(
+                    original: item.original, replacement: item.replacement, context: paragraph)
+                await MainActor.run { self.showExplanation(text, for: item) }
+            } catch {
+                await MainActor.run {
+                    self.logger.log("Inline: explain failed: \(error.localizedDescription)")
+                    self.hud.show("Couldn't explain that one — \(error.localizedDescription)", seconds: 3)
+                }
+            }
+        }
+    }
+
+    private func showExplanation(_ text: String, for item: InlineSuggestion) {
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 150),
+            styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
+            backing: .buffered, defer: false)
+        panel.title = "Why this fix"
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces]
+        let label = NSTextField(wrappingLabelWithString: "\"\(item.original)\" → \"\(item.replacement)\"\n\n\(text)")
+        label.font = NSFont.systemFont(ofSize: 12)
+        label.isEditable = false
+        let stack = NSStackView(views: [label])
+        stack.orientation = .vertical
+        stack.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        panel.contentView?.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: panel.contentView!.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: panel.contentView!.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: panel.contentView!.topAnchor),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: panel.contentView!.bottomAnchor),
+        ])
+        if let card = cardPanel {
+            var origin = card.frame.origin
+            origin.x += card.frame.width + 8
+            panel.setFrameOrigin(origin)
+        } else {
+            panel.center()
+        }
+        panel.orderFrontRegardless()
     }
 
     private func performApply(at index: Int) async {
@@ -353,6 +417,7 @@ final class InlineSuggestionController: NSObject {
                 self.lastCheckedParagraph = nil   // force a re-check of the new text
                 self.drawUnderlines()
                 self.buildCard()                  // refresh the rows
+                PolisherSettings.shared.incrementStat("statApplies")
                 self.logger.log("Inline: applied ✓")
             } else {
                 self.logger.log("Inline: apply FAILED — text changed or app refused the write")

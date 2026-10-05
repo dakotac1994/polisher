@@ -23,6 +23,9 @@ final class AXProbeEngine {
     private var appElement: AXUIElement?
     private var debounceWorkItem: DispatchWorkItem?
     private var valueChangeCount = 0
+    /// Bundle ID of the app currently being watched (for per-app
+    /// instructions). Nil for Polisher itself / unknown.
+    private(set) var watchedBundleID: String?
     /// Inline-suggestion hooks (M3). Called on the main queue.
     var onTextDidChange: (() -> Void)?
     var onFocusDidChange: (() -> Void)?
@@ -41,6 +44,7 @@ final class AXProbeEngine {
         observedPID = pid
         let element = AXUIElementCreateApplication(pid)
         appElement = element
+        watchedBundleID = app.bundleIdentifier
 
         logger.log("Watching \(app.localizedName ?? "?") [\(app.bundleIdentifier ?? "?")] pid=\(pid)")
 

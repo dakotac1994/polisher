@@ -161,6 +161,7 @@ final class FloatingEditorController: NSObject {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         checkTask?.cancel()
         setStatus("Checking…")
+        PolisherSettings.shared.incrementStat("statChecks")
         checkTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -169,9 +170,11 @@ final class FloatingEditorController: NSObject {
                 // small-model context windows; anchored edits make merging trivial.
                 var all: [AnchoredEdit] = []
                 for paragraph in text.components(separatedBy: "\n\n") where !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let bundleID = NSRunningApplication(processIdentifier: self.targetPID)?.bundleIdentifier
+                    let instruction = PolisherSettings.shared.effectiveInstruction(forBundleID: bundleID)
                     let edits = try await engine.check(
                         text: paragraph,
-                        customInstruction: PolisherSettings.shared.customInstruction
+                        customInstruction: instruction
                     )
                     all.append(contentsOf: edits)
                 }
@@ -238,6 +241,7 @@ final class FloatingEditorController: NSObject {
         // Preserve undo: NSTextView setString via insertText path.
         textView.selectAll(nil)
         textView.insertText(applied, replacementRange: NSRange(location: 0, length: (text as NSString).length))
+        PolisherSettings.shared.incrementStat("statApplies")
     }
 
     // MARK: Rewrite

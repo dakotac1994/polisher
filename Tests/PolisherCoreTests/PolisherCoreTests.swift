@@ -226,4 +226,24 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertEqual(r, ProbeRange(location: 0, length: 5))
         XCTAssertEqual(paragraphRange(in: "", caretLocation: 0), ProbeRange(location: 0, length: 0))
     }
+
+    // MARK: Prompt builder (M4)
+
+    func testPromptBuilderEmptyExtrasMatchesBasePrompt() {
+        XCTAssertEqual(
+            buildGrammarSystemPrompt(dictionary: [], customInstruction: ""),
+            grammarSystemPrompt)
+    }
+
+    func testPromptBuilderIncludesDictionaryAndInstruction() {
+        let prompt = buildGrammarSystemPrompt(
+            dictionary: ["Polisher", " llama.cpp "],
+            customInstruction: "Prefer American spelling.")
+        XCTAssertTrue(prompt.contains("Polisher"))
+        XCTAssertTrue(prompt.contains("llama.cpp"))
+        XCTAssertTrue(prompt.contains("Never edit these words or phrases"))
+        XCTAssertTrue(prompt.contains("Prefer American spelling."))
+        // Base prompt still intact underneath.
+        XCTAssertTrue(prompt.contains("subject-verb agreement"))
+    }
 }

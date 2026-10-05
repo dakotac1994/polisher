@@ -94,10 +94,13 @@ final class FixInPlaceController {
             do {
                 // Check paragraph by paragraph (small-model context budget),
                 // anchoring every edit against the full selection text.
+                let bundleID = NSRunningApplication(processIdentifier: targetPID)?.bundleIdentifier
+                let instruction = settings.effectiveInstruction(forBundleID: bundleID)
+                settings.incrementStat("statChecks")
                 var allEdits: [AnchoredEdit] = []
                 let paragraphs = text.components(separatedBy: "\n\n")
                 for paragraph in paragraphs where !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    let edits = try await engine.check(text: paragraph, customInstruction: settings.customInstruction)
+                    let edits = try await engine.check(text: paragraph, customInstruction: instruction)
                     allEdits.append(contentsOf: edits)
                 }
 
@@ -109,7 +112,7 @@ final class FixInPlaceController {
                 if allEdits.isEmpty, shouldRunVerbFormSecondPass(text) {
                     self.logger.log("FixInPlace: first pass empty; running focused verb-form second pass")
                     let retryInstruction = [
-                        settings.customInstruction,
+                        instruction,
                         "Second pass: check every verb for subject-verb agreement. After must/can/should/will and after 'to', use the base verb form. Return only clear grammar errors.",
                     ].filter { !$0.isEmpty }.joined(separator: "\n")
                     for paragraph in paragraphs where !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -152,6 +155,7 @@ final class FixInPlaceController {
                     ? "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓ (\(skippedCount) skipped)"
                     : "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓"
                 let ok = await apply(corrected)
+                if ok { settings.incrementStat("statApplies", by: fixCount) }
                 await MainActor.run {
                     self.hud.show(ok ? appliedMessage : "Couldn't apply — text changed or app refused the write", seconds: 3.5)
                     self.running = false
