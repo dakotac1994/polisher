@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func requestAccessibility() {
-        let options = [kAXTrustedCheckOptionPrompt: true] as CFDictionary
+        let options: CFDictionary = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         let trusted = AXIsProcessTrustedWithOptions(options)
         logger.log("Accessibility trusted: \(trusted). If false, enable Polisher in System Settings > Privacy & Security > Accessibility, then relaunch.")
         if !trusted {

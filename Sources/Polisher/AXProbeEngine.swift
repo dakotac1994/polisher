@@ -55,7 +55,9 @@ final class AXProbeEngine {
         let notifications = [
             kAXFocusedUIElementChangedNotification,
             kAXValueChangedNotification,
-            kAXSelectedTextRangeChangedNotification,
+            // kAXSelectedTextRangeChangedNotification is not exported to Swift
+            // under that name on all SDKs; the literal is the same string.
+            "AXSelectedTextRangeChanged",
             kAXFocusedWindowChangedNotification,
             kAXWindowMovedNotification,
             kAXWindowResizedNotification,
@@ -84,7 +86,7 @@ final class AXProbeEngine {
         switch name {
         case kAXFocusedUIElementChangedNotification:
             scheduleProbe(reason: "focus-changed", delay: 0.15)
-        case kAXSelectedTextRangeChangedNotification:
+        case "AXSelectedTextRangeChanged":
             scheduleProbe(reason: "selection-changed", delay: 0.35)
         case kAXValueChangedNotification:
             valueChangeCount += 1
