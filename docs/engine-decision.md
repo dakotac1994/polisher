@@ -51,5 +51,14 @@ concurrent eval with `…n/total` progress prints.
 - noop baseline (2026-10-04, Aaron's Mac): 0.0% false edits, 0 exact —
   scorer validated.
 - FM: unavailable on Aaron's Mac (Apple Intelligence disabled by choice).
-- Qwen3.5:4b full run: superseded by this decision before completion;
-  screen it any time with `./Tools/bakeoff.sh`.
+- **Qwen3.5:4b via Ollama, full 200 cases (2026-10-04, prompt v1):**
+  parse 100%, exact-match 70.8%, improved 81.7%, **false-edit rate 13.8%
+  (gate ≤2% — fail)**, p50/p95 latency 3.6 s / 4.7 s per case (gate
+  <1.5 s — fail). Verdict: correction quality is genuinely good, but the
+  model is too eager to edit correct text and too slow per paragraph via
+  Ollama. Two follow-ups from this: prompt v2 (conservative, when-in-doubt
+  don't edit) and the Gemma 4 comparison.
+- Gemma 4 via Ollama: `gemma4:e4b` (9.6 GB) / `gemma4:e2b` (7.2 GB) —
+  pull and eval with `--model gemma4:e4b`; head-to-head vs Qwen under
+  prompt v2 decides the default server model while the embedded
+  llama.cpp + Gemma 4 engine is built.

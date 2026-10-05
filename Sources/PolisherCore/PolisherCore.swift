@@ -4,7 +4,7 @@ import Foundation
 /// geometry and range logic can be unit-tested on CI without a live UI.
 
 /// A text range in UTF-16 / character offsets, mirroring CFRange.
-public struct ProbeRange: Equatable, Codable {
+public struct ProbeRange: Equatable, Codable, Sendable {
     public var location: Int
     public var length: Int
     public init(location: Int, length: Int) {

@@ -12,7 +12,7 @@ set -u
 cd "$(dirname "$0")/.."
 
 MODE=screen
-MODELS="qwen3.5:4b,qwen3.5:0.8b,LiquidAI/lfm2.5-2.6B:latest,softw8/LFM2.5-1.2B-Instruct-Q4_K_M:latest,minicpm5-2b:latest,SparkLLM/Spark-X2.5-1.7B:latest,lfm2.5-350m-chat:latest"
+MODELS="gemma4:e4b,gemma4:e2b,qwen3.5:4b,qwen3.5:0.8b,LiquidAI/lfm2.5-2.6B:latest,softw8/LFM2.5-1.2B-Instruct-Q4_K_M:latest,minicpm5-2b:latest,SparkLLM/Spark-X2.5-1.7B:latest,lfm2.5-350m-chat:latest"
 while [ $# -gt 0 ]; do
   case "$1" in
     --full) MODE=full ;;
