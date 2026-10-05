@@ -128,12 +128,9 @@ final class InlineSuggestionController: NSObject {
                 guard generation == self.checkGeneration else { return }
                 var items: [InlineSuggestion] = []
                 for span in safe {
-                    let fullRange = ProbeRange(
-                        location: paraRange.location + span.range.location,
-                        length: span.range.length)
-                    let original = String(paraChars[
-                        paraRange.location + span.range.location
-                            ..<(paraRange.location + span.range.location + span.range.length)])
+                    let fullLocation = paraRange.location + span.range.location
+                    let fullRange = ProbeRange(location: fullLocation, length: span.range.length)
+                    let original = String(paraChars[fullLocation..<(fullLocation + span.range.length)])
                     var cocoa: NSRect? = nil
                     if let axRect = self.probe.boundsForRange(fullRange, in: context.element),
                        let screenHeight = NSScreen.screens.first?.frame.height {
