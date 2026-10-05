@@ -38,6 +38,7 @@ final class InlineSuggestionController: NSObject {
     init(probe: AXProbeEngine, logger: ProbeLogger) {
         self.probe = probe
         self.logger = logger
+        super.init()
         probe.onTextDidChange = { [weak self] in self?.textDidChange() }
         probe.onFocusDidChange = { [weak self] in self?.clearOverlays() }
         probe.onGeometryDidChange = { [weak self] in self?.clearOverlays() }
