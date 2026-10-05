@@ -23,6 +23,10 @@ final class AXProbeEngine {
     private var appElement: AXUIElement?
     private var debounceWorkItem: DispatchWorkItem?
     private var valueChangeCount = 0
+    /// Inline-suggestion hooks (M3). Called on the main queue.
+    var onTextDidChange: (() -> Void)?
+    var onFocusDidChange: (() -> Void)?
+    var onGeometryDidChange: (() -> Void)?
 
     init(logger: ProbeLogger) {
         self.logger = logger
@@ -85,16 +89,19 @@ final class AXProbeEngine {
     private func handleNotification(_ name: String) {
         switch name {
         case kAXFocusedUIElementChangedNotification:
+            onFocusDidChange?()
             scheduleProbe(reason: "focus-changed", delay: 0.15)
         case "AXSelectedTextRangeChanged":
             scheduleProbe(reason: "selection-changed", delay: 0.35)
         case kAXValueChangedNotification:
             valueChangeCount += 1
+            onTextDidChange?()
             // Typing fires this constantly; only note it. Manual probe reads live text.
             if valueChangeCount % 50 == 1 {
                 logger.log("value-changed x\(valueChangeCount) (typing in watched app)")
             }
         default:
+            onGeometryDidChange?()
             scheduleProbe(reason: name, delay: 0.35)
         }
     }
@@ -419,6 +426,81 @@ final class AXProbeEngine {
     /// by callers that applied text through a non-AX path (paste).
     func currentValue(for context: SelectionContext) -> String? {
         stringAttribute(context.element, kAXValueAttribute)
+    }
+
+    /// Everything the inline checker needs: the element, its full value,
+    /// and the current caret/selection range. Unlike SelectionContext
+    /// the selection may be empty (a caret), since nobody has to apply
+    /// anything until a suggestion is accepted.
+    struct TextContext {
+        let element: AXUIElement
+        let value: String
+        let range: ProbeRange
+    }
+
+    /// The focused element's full value plus caret range, or nil when the
+    /// app doesn't expose them (then inline suggestions stay quiet).
+    func captureTextContext() -> TextContext? {
+        guard let focused = focusedElement(),
+              let value = stringAttribute(focused, kAXValueAttribute),
+              let range = rangeAttribute(focused, kAXSelectedTextRangeAttribute) else { return nil }
+        return TextContext(element: focused, value: value, range: range.clamped(to: value.count))
+    }
+
+    /// Screen bounds (AX coordinates, top-left origin) for a character
+    /// range in an element. Nil when the app doesn't support it — the
+    /// suggestion card still works, just without underlines.
+    func boundsForRange(_ range: ProbeRange, in element: AXUIElement) -> ProbeRect? {
+        let (rect, _) = bounds(for: range, in: element)
+        return rect
+    }
+
+    /// Replace an arbitrary range in the captured value (used by inline
+    /// suggestion apply): select the range, try the selected-text set,
+    /// fall back to a whole-value rewrite. Verifies by read-back.
+    func replaceRange(context: TextContext, range: ProbeRange, replacement: String) -> Bool {
+        let clamped = range.clamped(to: context.value.count)
+        guard let liveValue = stringAttribute(context.element, kAXValueAttribute),
+              liveValue == context.value else { return false }
+
+        let ns = context.value as NSString
+        let expected = ns.replacingCharacters(
+            in: NSRange(location: clamped.location, length: clamped.length), with: replacement)
+
+        // Point the selection at the range first so path A has something
+        // to replace.
+        var selRange = CFRange(location: clamped.location, length: clamped.length)
+        if let selValue = AXValueCreate(.cfRange, &selRange) {
+            _ = AXUIElementSetAttributeValue(
+                context.element, kAXSelectedTextRangeAttribute as CFString, selValue)
+        }
+        let errA = AXUIElementSetAttributeValue(
+            context.element, kAXSelectedTextAttribute as CFString, replacement as CFString)
+        let correctedRange = ProbeRange(location: clamped.location, length: replacement.count)
+        if errA == .success, verifyWithRetry(context.element, range: correctedRange, expected: replacement) {
+            return true
+        }
+        if let liveAfterA = stringAttribute(context.element, kAXValueAttribute),
+           liveAfterA == expected {
+            return true
+        }
+
+        guard let liveValue2 = stringAttribute(context.element, kAXValueAttribute),
+              liveValue2 == context.value else { return false }
+        let errB = AXUIElementSetAttributeValue(
+            context.element, kAXValueAttribute as CFString, expected as CFString)
+        guard errB == .success else {
+            logger.log("FixInPlace inline: range write failed (A: \(axErrorName(errA.rawValue)), B: \(axErrorName(errB.rawValue)))")
+            return false
+        }
+        var restore = CFRange(location: clamped.location, length: replacement.count)
+        if let selValue = AXValueCreate(.cfRange, &restore) {
+            _ = AXUIElementSetAttributeValue(
+                context.element, kAXSelectedTextRangeAttribute as CFString, selValue)
+        }
+        let okB = verifyWithRetry(context.element, range: correctedRange, expected: replacement)
+        if !okB { logger.log("FixInPlace inline: range write set succeeded but verification failed") }
+        return okB
     }
 
     /// Replace the captured selection with `corrected`, verifying against

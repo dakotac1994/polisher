@@ -9,17 +9,21 @@ import ApplicationServices
 /// Hotkeys (work while another app is focused):
 ///   Cmd+Shift+F  Fix in Place: check + apply corrections to the selection
 ///   Cmd+Shift+E  Open Floating Editor with the current selection
+///   Cmd+Shift+I  Toggle inline suggestions (wavy underlines while typing)
+///   Cmd+Shift+J  Show the inline suggestion card
 ///   Cmd+Shift+P  Probe focused element now
 ///   Cmd+Shift+O  Show overlay on selection bounds (geometry test)
 ///   Cmd+Shift+U  Write test: UPPERCASE the selection (throwaway text only!)
 ///   Cmd+Shift+L  Show the log window
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let logger = ProbeLogger()
     private lazy var engine = AXProbeEngine(logger: logger)
     private lazy var editor = FloatingEditorController()
     private lazy var fixer = FixInPlaceController(probe: engine, logger: logger)
+    private lazy var inline = InlineSuggestionController(probe: engine, logger: logger)
     private lazy var settings = SettingsController()
     private var statusItem: NSStatusItem?
+    private var inlineMenuItem: NSMenuItem?
     private var logWindow: NSWindow?
     private var logTextView: NSTextView?
     /// The app that was frontmost before Polisher/editor took focus.
@@ -51,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "Fix in Place  (⌘⇧F)", action: #selector(fixInPlace), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Floating Editor  (⌘⇧E)", action: #selector(openEditor), keyEquivalent: ""))
+        let inlineItem = NSMenuItem(title: "Inline Suggestions  (⌘⇧I)", action: #selector(toggleInline), keyEquivalent: "")
+        menu.addItem(inlineItem)
+        inlineMenuItem = inlineItem
+        menu.addItem(NSMenuItem(title: "Suggestion Card  (⌘⇧J)", action: #selector(showInlineCard), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Probe Focused Element  (⌘⇧P)", action: #selector(probeNow), keyEquivalent: ""))
@@ -63,8 +71,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "Request Accessibility Permission…", action: #selector(requestAccessibility), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Polisher", action: #selector(quit), keyEquivalent: "q"))
+        menu.delegate = self
         item.menu = menu
         statusItem = item
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        inlineMenuItem?.state = inline.isEnabled ? .on : .off
     }
 
     // MARK: Log window
@@ -113,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.register(id: 4, keyCode: 37) { [weak self] in self?.showLog() }        // L
         HotKeyManager.shared.register(id: 5, keyCode: 14) { [weak self] in self?.openEditor() }     // E
         HotKeyManager.shared.register(id: 6, keyCode: 3) { [weak self] in self?.fixInPlace() }     // F
+        HotKeyManager.shared.register(id: 7, keyCode: 34) { [weak self] in self?.toggleInline() }   // I
+        HotKeyManager.shared.register(id: 8, keyCode: 38) { [weak self] in self?.showInlineCard() } // J
     }
 
     // MARK: Frontmost app tracking
@@ -157,6 +172,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func fixInPlace() {
         fixer.run(targetPID: lastExternalPID)
+    }
+
+    @objc private func toggleInline() {
+        inline.toggle()
+    }
+
+    @objc private func showInlineCard() {
+        inline.showCard()
     }
 
     @objc private func openSettings() {

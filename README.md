@@ -4,10 +4,25 @@ A **personal, local-first** macOS writing assistant in the Refine class:
 grammar/fluency suggestions inside the apps you already write in, with all
 processing on your own Mac. No account, no licensing, no telemetry.
 
-> **Status: M2 — Fix in Place (v0.3).** Phase 0 (AX spike) verified on a
+> **Status: M3 — Inline suggestions (v0.4).** Phase 0 (AX spike) verified on a
 > real Mac; Milestone 0 shipped the eval corpus + harness and the engine
-> decision (Gemma 4 via llama.cpp). M1 added the Floating Editor. This
-> build adds Fix in Place (⌘⇧F) and zero-download local-model discovery.
+> decision (Gemma 4 via llama.cpp). M1 added the Floating Editor, M2 added
+> Fix in Place (⌘⇧F) with zero-download local-model discovery. This build
+> adds inline suggestions: wavy underlines while you type + a suggestion
+> card (⌘⇧J).
+
+## Inline suggestions (new in v0.4)
+
+1. Toggle **Inline Suggestions (⌘⇧I)** in the menu (state persists).
+2. Type in any app. 0.8 s after you stop typing, Polisher checks the
+   paragraph around the caret and draws wavy underlines beneath each
+   suggested correction (underlines are click-through and cosmetic).
+3. Press **⌘⇧J** to open the suggestion card: each row shows
+   `original → replacement` with its own **Apply**, plus **Apply All**
+   and **Dismiss**. Applying re-validates the live text first and
+   verifies the write; the card refreshes as fixes land.
+4. Underlines hide the moment focus changes, the window moves, or the
+   text changes — they're recomputed on the next typing pause.
 
 ## Fix in Place (new in v0.3)
 

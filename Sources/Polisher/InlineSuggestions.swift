@@ -1,0 +1,343 @@
+import AppKit
+import ApplicationServices
+import PolisherCore
+
+/// Milestone 3 — Inline suggestions (v0.4).
+///
+/// When enabled, typing pauses are followed by a debounced check of the
+/// paragraph around the caret: the engine's anchored edits become wavy
+/// underlines drawn at the AX bounds for each range, and ⌘⇧J (or the menu)
+/// opens a suggestion card with per-edit Apply. Applying reuses the M2
+/// write path (live re-validation, read-back verify). Underlines are
+/// cosmetic and click-through; the card is the interactive surface.
+final class InlineSuggestionController: NSObject {
+    private let probe: AXProbeEngine
+    private let logger: ProbeLogger
+
+    private var enabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "inlineEnabled") }
+        set { UserDefaults.standard.set(newValue, forKey: "inlineEnabled") }
+    }
+
+    private var debounceWork: DispatchWorkItem?
+    private var checkGeneration = 0
+    private var lastCheckedParagraph: String?
+
+    private struct InlineSuggestion {
+        let range: ProbeRange          // full-text range
+        let original: String
+        let replacement: String
+        let cocoaRect: NSRect?         // underline frame, Cocoa coords
+    }
+    private var suggestions: [InlineSuggestion] = []
+    private var underlineWindows: [NSWindow] = []
+    private var checkedValue: String = ""
+
+    private var cardPanel: NSPanel?
+
+    init(probe: AXProbeEngine, logger: ProbeLogger) {
+        self.probe = probe
+        self.logger = logger
+        probe.onTextDidChange = { [weak self] in self?.textDidChange() }
+        probe.onFocusDidChange = { [weak self] in self?.clearOverlays() }
+        probe.onGeometryDidChange = { [weak self] in self?.clearOverlays() }
+    }
+
+    var isEnabled: Bool { enabled }
+
+    func toggle() {
+        setEnabled(!enabled)
+    }
+
+    func setEnabled(_ on: Bool) {
+        enabled = on
+        if !on { clearAll() }
+        logger.log("Inline suggestions \(on ? "ENABLED" : "disabled")")
+
+        if on {
+            // Warm up the local Gemma server like ⌘⇧F does.
+            let settings = PolisherSettings.shared
+            if settings.engineKind == .http, settings.httpBaseURL.contains("localhost:8080") {
+                Task {
+                    let result = await LocalGemmaServer.ensureRunning()
+                    DispatchQueue.main.async { [weak self] in
+                        self?.logger.log("Inline: local Gemma \(result)")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Trigger
+
+    private func textDidChange() {
+        guard enabled, AXIsProcessTrusted() else { return }
+        debounceWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.runCheck() }
+        debounceWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+    }
+
+    // MARK: - Check
+
+    private func runCheck() {
+        guard enabled else { return }
+        checkGeneration += 1
+        let generation = checkGeneration
+
+        Task { [weak self] in
+            guard let self else { return }
+            let context = await MainActor.run { self.probe.captureTextContext() }
+            guard let context else { return }
+
+            let caret = context.range.location
+            let paraRange = paragraphRange(in: context.value, caretLocation: caret)
+            let paraChars = Array(context.value)
+            let paragraph = String(paraChars[paraRange.location..<(paraRange.location + paraRange.length)])
+            guard !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            if paragraph == self.lastCheckedParagraph { return }
+
+            let settings = PolisherSettings.shared
+            let engine = makeWritingEngine()
+            let anchored: [AnchoredEdit]
+            do {
+                anchored = try await engine.check(text: paragraph, customInstruction: settings.customInstruction)
+            } catch {
+                await MainActor.run { self.logger.log("Inline check failed: \(error.localizedDescription)") }
+                return
+            }
+
+            let (candidates, dropped) = anchorCandidateEdits(anchored, in: paragraph)
+            let safe = safeEditSubset(candidates, in: paragraph)
+            if !dropped.isEmpty {
+                await MainActor.run { self.logger.log("Inline: dropped anchors: \(dropped)") }
+            }
+            guard !safe.isEmpty else {
+                await MainActor.run {
+                    self.lastCheckedParagraph = paragraph
+                    self.clearOverlays()
+                    self.suggestions = []
+                }
+                return
+            }
+
+            // Map paragraph-relative spans to full-text ranges and resolve
+            // screen rects, all on the main thread (AppKit/AX).
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                guard generation == self.checkGeneration else { return }
+                var items: [InlineSuggestion] = []
+                for span in safe {
+                    let fullRange = ProbeRange(
+                        location: paraRange.location + span.range.location,
+                        length: span.range.length)
+                    let original = String(paraChars[
+                        paraRange.location + span.range.location
+                            ..<(paraRange.location + span.range.location + span.range.length)])
+                    var cocoa: NSRect? = nil
+                    if let axRect = self.probe.boundsForRange(fullRange, in: context.element),
+                       let screenHeight = NSScreen.screens.first?.frame.height {
+                        let flipped = axRect.flippedForAppKit(primaryDisplayHeight: screenHeight)
+                        cocoa = NSRect(
+                            x: flipped.x, y: flipped.y - 2,
+                            width: flipped.width, height: 5)
+                    }
+                    items.append(InlineSuggestion(
+                        range: fullRange, original: original,
+                        replacement: span.replacement, cocoaRect: cocoa))
+                }
+                self.lastCheckedParagraph = paragraph
+                self.checkedValue = context.value
+                self.suggestions = items
+                self.drawUnderlines()
+                self.logger.log("Inline: \(items.count) suggestion(s) in current paragraph")
+            }
+        }
+    }
+
+    // MARK: - Underlines
+
+    private func drawUnderlines() {
+        clearOverlays()
+        for item in suggestions {
+            guard let frame = item.cocoaRect else { continue }
+            let window = NSWindow(
+                contentRect: frame,
+                styleMask: .borderless, backing: .buffered, defer: false)
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.ignoresMouseEvents = true
+            window.level = .floating
+            window.collectionBehavior = [.canJoinAllSpaces]
+            window.contentView = SquiggleView(frame: NSRect(origin: .zero, size: frame.size))
+            window.orderFrontRegardless()
+            underlineWindows.append(window)
+        }
+    }
+
+    private func clearOverlays() {
+        for window in underlineWindows { window.orderOut(nil) }
+        underlineWindows = []
+    }
+
+    private func clearAll() {
+        debounceWork?.cancel()
+        clearOverlays()
+        suggestions = []
+        cardPanel?.orderOut(nil)
+        cardPanel = nil
+        lastCheckedParagraph = nil
+    }
+
+    // MARK: - Suggestion card
+
+    func showCard() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if self.suggestions.isEmpty {
+                self.logger.log("Inline card: no suggestions right now")
+                return
+            }
+            self.buildCard()
+        }
+    }
+
+    private func buildCard() {
+        cardPanel?.orderOut(nil)
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: CGFloat(60 + suggestions.count * 46)),
+            styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
+            backing: .buffered, defer: false)
+        panel.title = "Polisher — Suggestions"
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces]
+
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+
+        for (index, item) in suggestions.enumerated() {
+            let row = NSStackView()
+            row.orientation = .horizontal
+            row.spacing = 8
+            row.alignment = .centerY
+
+            let label = NSTextField(labelWithString: "\(item.original) → \(item.replacement)")
+            label.font = NSFont.systemFont(ofSize: 12)
+            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            row.addArrangedSubview(label)
+
+            let apply = NSButton(title: "Apply", target: self, action: #selector(applySuggestion(_:)))
+            apply.tag = index
+            apply.bezelStyle = .rounded
+            row.addArrangedSubview(apply)
+
+            stack.addArrangedSubview(row)
+        }
+
+        let bottom = NSStackView()
+        bottom.orientation = .horizontal
+        bottom.spacing = 8
+        let applyAll = NSButton(title: "Apply All", target: self, action: #selector(applyAllSuggestions))
+        applyAll.bezelStyle = .rounded
+        let dismiss = NSButton(title: "Dismiss", target: self, action: #selector(dismissCard))
+        dismiss.bezelStyle = .rounded
+        bottom.addArrangedSubview(applyAll)
+        bottom.addArrangedSubview(dismiss)
+        stack.addArrangedSubview(bottom)
+
+        panel.contentView?.addSubview(stack)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: panel.contentView!.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: panel.contentView!.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: panel.contentView!.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: panel.contentView!.bottomAnchor),
+        ])
+
+        // Anchor near the first suggestion when we know where it is.
+        if let first = suggestions.first?.cocoaRect, let screen = NSScreen.main {
+            let frame = screen.visibleFrame
+            let x = min(max(first.minX, frame.minX + 8), frame.maxX - 400)
+            let y = min(max(first.minY - panel.frame.height - 8, frame.minY + 8), frame.maxY - panel.frame.height - 8)
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+        } else {
+            panel.center()
+        }
+        panel.orderFrontRegardless()
+        cardPanel = panel
+    }
+
+    @objc private func applySuggestion(_ sender: NSButton) {
+        let index = sender.tag
+        guard suggestions.indices.contains(index) else { return }
+        applySuggestion(at: index)
+    }
+
+    @objc private func applyAllSuggestions() {
+        // Apply back-to-front so earlier offsets stay valid across writes.
+        for index in suggestions.indices.reversed() {
+            applySuggestion(at: index)
+        }
+    }
+
+    @objc private func dismissCard() {
+        cardPanel?.orderOut(nil)
+        cardPanel = nil
+    }
+
+    private func applySuggestion(at index: Int) {
+        guard suggestions.indices.contains(index) else { return }
+        let item = suggestions[index]
+        logger.log("Inline: applying \"\(preview(item.original, maxCharacters: 40))\" → \"\(preview(item.replacement, maxCharacters: 40))\"")
+        Task { [weak self] in
+            guard let self else { return }
+            // Re-capture at write time (M2 rule: never apply blind).
+            let fresh = await MainActor.run { self.probe.captureTextContext() }
+            guard let fresh, fresh.value == self.checkedValue else {
+                await MainActor.run { self.logger.log("Inline: apply aborted — text changed since check") }
+                return
+            }
+            let ok = await MainActor.run {
+                self.probe.replaceRange(context: fresh, range: item.range, replacement: item.replacement)
+            }
+            await MainActor.run {
+                if ok {
+                    self.suggestions.remove(at: index)
+                    self.lastCheckedParagraph = nil   // force a re-check of the new text
+                    self.drawUnderlines()
+                    self.buildCard()                  // refresh the rows
+                    self.logger.log("Inline: applied ✓")
+                } else {
+                    self.logger.log("Inline: apply FAILED — text changed or app refused the write")
+                }
+            }
+        }
+    }
+}
+
+/// Wavy underline view for inline suggestions. Click-through; the card
+/// (⌘⇧J) is the interactive surface.
+private final class SquiggleView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        let color = NSColor.systemOrange
+        color.set()
+        let path = NSBezierPath()
+        let amplitude: CGFloat = 1.6
+        let wavelength: CGFloat = 7
+        let y = bounds.height / 2
+        path.move(to: NSPoint(x: 0, y: y))
+        var x: CGFloat = 0
+        while x < bounds.width {
+            let next = min(x + wavelength / 2, bounds.width)
+            let midY = (Int(x / wavelength) % 2 == 0) ? y - amplitude : y + amplitude
+            path.line(to: NSPoint(x: next, y: midY))
+            x = next
+        }
+        path.lineWidth = 1.4
+        path.stroke()
+    }
+}

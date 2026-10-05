@@ -200,4 +200,30 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertEqual(safe.count, 2)
         XCTAssertEqual(applyEdits(safe, to: text), "I must go to home to eat emails.")
     }
+
+    // MARK: Inline (M3)
+
+    func testParagraphRangeAroundCaret() {
+        let text = "First line.\nSecond line with teh error.\nThird."
+        let r = paragraphRange(in: text, caretLocation: 25)
+        let chars = Array(text)
+        XCTAssertEqual(String(chars[r.location..<(r.location + r.length)]), "Second line with teh error.")
+    }
+
+    func testParagraphRangeAtDocumentStartAndEnd() {
+        let text = "One.\nTwo."
+        let first = paragraphRange(in: text, caretLocation: 0)
+        XCTAssertEqual(first.location, 0)
+        XCTAssertEqual(first.length, 4)
+        let last = paragraphRange(in: text, caretLocation: 8)
+        let chars = Array(text)
+        XCTAssertEqual(String(chars[last.location..<(last.location + last.length)]), "Two.")
+    }
+
+    func testParagraphRangeClampsCaret() {
+        let text = "Hello"
+        let r = paragraphRange(in: text, caretLocation: 99)
+        XCTAssertEqual(r, ProbeRange(location: 0, length: 5))
+        XCTAssertEqual(paragraphRange(in: "", caretLocation: 0), ProbeRange(location: 0, length: 0))
+    }
 }

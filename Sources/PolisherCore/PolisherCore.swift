@@ -48,6 +48,20 @@ public struct ProbeRect: Equatable, Codable {
     }
 }
 
+/// The paragraph (single-newline delimited) containing `caretLocation`.
+/// Inline checking sends one paragraph at a time to the model — small
+/// context, fast, and bounds stay local to what the user is editing.
+public func paragraphRange(in text: String, caretLocation: Int) -> ProbeRange {
+    let chars = Array(text)
+    guard !chars.isEmpty else { return ProbeRange(location: 0, length: 0) }
+    let caret = max(0, min(caretLocation, chars.count))
+    var start = caret
+    while start > 0 && chars[start - 1] != "\n" { start -= 1 }
+    var end = caret
+    while end < chars.count && chars[end] != "\n" { end += 1 }
+    return ProbeRange(location: start, length: end - start)
+}
+
 /// Shorten a string for logging, collapsing whitespace runs.
 public func preview(_ text: String, maxCharacters: Int = 160) -> String {
     let collapsed = text
