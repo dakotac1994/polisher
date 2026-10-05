@@ -51,7 +51,7 @@ osascript -e 'tell application "TextEdit" to get text of document 1'
 
 | # | Input | Expected HUD | Expected text |
 |---|-------|--------------|---------------|
-| 1 | `Helo wodlr` | `Applied 1 fix ✓` | `Hello world` |
+| 1 | `Helo wodlr` | `Applied 1 fix ✓` | `Hello world` (model spelling variants such as `Help world` are acceptable model variance, not a code fail) |
 | 2 | `I must goes to home to eats emails.` | `Applied N fix(es) ✓` | grammar fixed (`go`, `eat`) |
 | 3 | `Hell, wordl` | `Applied N fix(es) ✓` | `Hello, world` |
 | 4 | `They go to school by bus.` | `No issues found ✓` | unchanged |

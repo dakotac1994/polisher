@@ -40,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !AXIsProcessTrusted() {
             requestAccessibility()
         }
+        // Force the inline controller to exist at launch (it is lazy):
+        // with inlineEnabled=1 in defaults, checks must run without
+        // waiting for the first ⌘⇧I toggle.
+        _ = inline
         if let url = logger.logFileURL {
             logger.log("Log file: \(url.path)")
             logger.log("JSON lines: \(logger.jsonlFileURL?.path ?? "?")")

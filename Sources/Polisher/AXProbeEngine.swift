@@ -432,7 +432,10 @@ final class AXProbeEngine {
     /// and the current caret/selection range. Unlike SelectionContext
     /// the selection may be empty (a caret), since nobody has to apply
     /// anything until a suggestion is accepted.
-    struct TextContext {
+    ///
+    /// Marked @unchecked Sendable: it crosses into the check Task from
+    /// MainActor, but every AX call on it happens back on the main thread.
+    struct TextContext: @unchecked Sendable {
         let element: AXUIElement
         let value: String
         let range: ProbeRange

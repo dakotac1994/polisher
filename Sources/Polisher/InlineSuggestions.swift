@@ -45,6 +45,7 @@ final class InlineSuggestionController: NSObject {
         self.probe = probe
         self.logger = logger
         super.init()
+        logger.log("Inline controller ready (enabled=\(enabled))")
         probe.onTextDidChange = { [weak self] in self?.textDidChange() }
         probe.onFocusDidChange = { [weak self] in self?.clearOverlays(reason: "focus changed") }
         probe.onGeometryDidChange = { [weak self] in self?.clearOverlays(reason: "window geometry changed") }
@@ -102,7 +103,10 @@ final class InlineSuggestionController: NSObject {
             let paraChars = Array(context.value)
             let paragraph = String(paraChars[paraRange.location..<(paraRange.location + paraRange.length)])
             guard !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            if paragraph == self.lastCheckedParagraph { return }
+            if paragraph == self.lastCheckedParagraph {
+                self.logger.log("Inline: paragraph unchanged since last check, skipping")
+                return
+            }
 
             let settings = PolisherSettings.shared
             let engine = makeWritingEngine()
@@ -286,16 +290,29 @@ final class InlineSuggestionController: NSObject {
         cardPanel = panel
     }
 
+    /// Serializes applies: each apply waits for the previous one to
+    /// finish, so Apply All lands every write instead of the second one
+    /// failing its liveness check against the first one's write.
+    private var applyChain: Task<Void, Never>?
+
+    private func enqueueApply(at index: Int) {
+        let previous = applyChain
+        applyChain = Task { [weak self] in
+            _ = await previous?.value
+            guard let self else { return }
+            await self.performApply(at: index)
+        }
+    }
+
     @objc private func applySuggestion(_ sender: NSButton) {
-        let index = sender.tag
-        guard suggestions.indices.contains(index) else { return }
-        applySuggestion(at: index)
+        enqueueApply(at: sender.tag)
     }
 
     @objc private func applyAllSuggestions() {
-        // Apply back-to-front so earlier offsets stay valid across writes.
+        // Back-to-front so earlier offsets stay valid; enqueued in order
+        // so each apply's fresh re-capture sees the previous write.
         for index in suggestions.indices.reversed() {
-            applySuggestion(at: index)
+            enqueueApply(at: index)
         }
     }
 
@@ -304,35 +321,41 @@ final class InlineSuggestionController: NSObject {
         cardPanel = nil
     }
 
-    private func applySuggestion(at index: Int) {
+    private func performApply(at index: Int) async {
+        // Re-resolve the item at execution time: earlier applies in the
+        // chain may have removed rows already.
         guard suggestions.indices.contains(index) else { return }
         let item = suggestions[index]
         logger.log("Inline: applying \"\(preview(item.original, maxCharacters: 40))\" → \"\(preview(item.replacement, maxCharacters: 40))\"")
-        Task { [weak self] in
-            guard let self else { return }
-            // Re-capture at write time (M2 rule: never apply blind).
-            let fresh = await MainActor.run { self.probe.captureTextContext() }
-            guard let fresh, fresh.value == self.checkedValue else {
-                await MainActor.run { self.logger.log("Inline: apply aborted — text changed since check") }
-                return
-            }
-            let ok = await MainActor.run {
-                self.probe.replaceRange(context: fresh, range: item.range, replacement: item.replacement)
-            }
-            await MainActor.run {
-                if ok {
-                    // Remove by range identity, not the original index:
-                    // concurrent applies (Apply All) shift indices.
-                    if let i = self.suggestions.firstIndex(where: { $0.range == item.range }) {
-                        self.suggestions.remove(at: i)
-                    }
-                    self.lastCheckedParagraph = nil   // force a re-check of the new text
-                    self.drawUnderlines()
-                    self.buildCard()                  // refresh the rows
-                    self.logger.log("Inline: applied ✓")
-                } else {
-                    self.logger.log("Inline: apply FAILED — text changed or app refused the write")
+        // Re-capture at write time (M2 rule: never apply blind).
+        let fresh = await MainActor.run { self.probe.captureTextContext() }
+        guard let fresh, fresh.value == self.checkedValue else {
+            await MainActor.run { self.logger.log("Inline: apply aborted — text changed since check") }
+            return
+        }
+        let ok = await MainActor.run {
+            self.probe.replaceRange(context: fresh, range: item.range, replacement: item.replacement)
+        }
+        await MainActor.run {
+            if ok {
+                // Remove by range identity, not the original index:
+                // earlier applies in the chain shift indices.
+                if let i = self.suggestions.firstIndex(where: { $0.range == item.range }) {
+                    self.suggestions.remove(at: i)
                 }
+                // Advance the baseline the next apply in the chain
+                // re-validates against — the write was verified, so the
+                // live value now holds the replacement here.
+                let nsFresh = fresh.value as NSString
+                self.checkedValue = nsFresh.replacingCharacters(
+                    in: NSRange(location: item.range.location, length: item.range.length),
+                    with: item.replacement)
+                self.lastCheckedParagraph = nil   // force a re-check of the new text
+                self.drawUnderlines()
+                self.buildCard()                  // refresh the rows
+                self.logger.log("Inline: applied ✓")
+            } else {
+                self.logger.log("Inline: apply FAILED — text changed or app refused the write")
             }
         }
     }
