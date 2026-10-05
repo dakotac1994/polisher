@@ -167,12 +167,17 @@ public func anchorEdits(
 }
 
 /// Validate a batch of span edits against the text they were computed for.
-/// Grammar tasks that rewrite more than `maxChangeRatio` of the text are
-/// rejected wholesale — over-correction is worse than silence.
+/// Grammar tasks that change more than `maxChangeRatio` of the text's
+/// characters (measured as Levenshtein distance between each original
+/// span and its replacement) are rejected wholesale — over-correction is
+/// worse than silence. Span length alone is NOT the measure: fixing
+/// "Hell, wordl" touches most of a 12-char selection but changes only
+/// 3 characters, and must pass.
 public func validateEdits(
     _ edits: [SpanEdit], in text: String, maxChangeRatio: Double = 0.30
 ) -> Result<[SpanEdit], EditValidationError> {
     let count = text.count
+    let chars = Array(text)
     var lastEnd = -1
     var changedChars = 0
     let sorted = edits.sorted { $0.range.location < $1.range.location }
@@ -183,7 +188,8 @@ public func validateEdits(
         }
         if r.location < lastEnd { return .failure(.overlap) }
         lastEnd = r.location + r.length
-        changedChars += r.length
+        let originalSpan = String(chars[r.location..<(r.location + r.length)])
+        changedChars += levenshtein(originalSpan, edit.replacement)
     }
     if count > 0 {
         let ratio = Double(changedChars) / Double(count)

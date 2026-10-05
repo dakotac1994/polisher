@@ -95,6 +95,19 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertNil(applyEdits(edits, to: text))
     }
 
+    func testShortSelectionWithDenseFixesPasses() {
+        // Regression (M2 on-Mac test): "Hell, wordl" -> "Hello, world"
+        // touches most of a 12-char selection but changes 3 characters.
+        // The span-length change-ratio guard rejected it as "unsafe".
+        let text = "Hell, wordl"
+        let (edits, dropped) = anchorEdits([
+            AnchoredEdit(original: "Hell", replacement: "Hello"),
+            AnchoredEdit(original: "wordl", replacement: "world"),
+        ], in: text)
+        XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
+        XCTAssertEqual(applyEdits(edits, to: text), "Hello, world")
+    }
+
     func testLevenshtein() {
         XCTAssertEqual(levenshtein("kitten", "sitting"), 3)
         XCTAssertEqual(levenshtein("", "abc"), 3)
