@@ -102,30 +102,59 @@ final class FixInPlaceController {
                     allEdits.append(contentsOf: edits)
                 }
 
-                let (spans, dropped) = anchorEdits(allEdits, in: text)
+                // Small local models sometimes miss the exact verb-form
+                // family in the reported regression ("must goes",
+                // "to eats") while correctly leaving clean text alone.
+                // Only run a focused second pass when that cheap pattern
+                // is present, so ordinary clean text is not re-litigated.
+                if allEdits.isEmpty, shouldRunVerbFormSecondPass(text) {
+                    self.logger.log("FixInPlace: first pass empty; running focused verb-form second pass")
+                    let retryInstruction = [
+                        settings.customInstruction,
+                        "Second pass: check every verb for subject-verb agreement. After must/can/should/will and after 'to', use the base verb form. Return only clear grammar errors.",
+                    ].filter { !$0.isEmpty }.joined(separator: "\n")
+                    for paragraph in paragraphs where !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        let edits = try await engine.check(text: paragraph, customInstruction: retryInstruction)
+                        allEdits.append(contentsOf: edits)
+                    }
+                }
+
+                let (candidateSpans, dropped) = anchorCandidateEdits(allEdits, in: text)
                 if !dropped.isEmpty {
                     self.logger.log("FixInPlace: dropped anchors: \(dropped)")
                 }
                 let nothingFound = allEdits.isEmpty
-                guard !spans.isEmpty else {
+                guard !candidateSpans.isEmpty else {
                     await MainActor.run {
                         self.hud.show(nothingFound ? "No issues found ✓" : "Couldn't apply fixes safely — no changes made", seconds: 3)
                         self.running = false
                     }
                     return
                 }
-                guard let corrected = applyEdits(spans, to: text) else {
+
+                // If the model mixed small, safe corrections with one
+                // over-broad or overlapping edit, apply the safe subset
+                // instead of discarding the whole batch.
+                let spans = safeEditSubset(candidateSpans, in: text)
+                guard !spans.isEmpty, let corrected = applyEdits(spans, to: text) else {
                     await MainActor.run {
                         self.hud.show("Fixes looked unsafe (too much change) — no changes made", seconds: 4)
                         self.running = false
                     }
                     return
                 }
+                let skippedCount = candidateSpans.count - spans.count
+                if skippedCount > 0 {
+                    self.logger.log("FixInPlace: skipped \(skippedCount) unsafe/overlapping edit(s); applying \(spans.count)")
+                }
 
                 let fixCount = spans.count
                 await MainActor.run {
                     let ok = apply(corrected)
-                    self.hud.show(ok ? "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓" : "Couldn't apply — text changed or app refused the write", seconds: 3.5)
+                    let appliedMessage = skippedCount > 0
+                        ? "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓ (\(skippedCount) skipped)"
+                        : "Applied \(fixCount) fix\(fixCount == 1 ? "" : "es") ✓"
+                    self.hud.show(ok ? appliedMessage : "Couldn't apply — text changed or app refused the write", seconds: 3.5)
                     self.running = false
                 }
             } catch {
@@ -135,6 +164,27 @@ final class FixInPlaceController {
                 }
             }
         }
+    }
+
+    /// Cheap trigger for the focused second pass: modal/to + an
+    /// s-ending verb ("must goes", "to eats"), or a plural/first-person
+    /// pronoun + an s-ending verb ("they goes", "I goes"). Clean text
+    /// such as "I must go" does not trigger it.
+    private func shouldRunVerbFormSecondPass(_ text: String) -> Bool {
+        let words = text.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        guard words.count > 1 else { return false }
+        let modals: Set<String> = ["must", "can", "could", "should", "would", "will", "shall", "may", "might", "to"]
+        let pluralSubjects: Set<String> = ["i", "you", "we", "they"]
+        for i in 0..<(words.count - 1) {
+            let next = words[i + 1]
+            guard next.count > 2, next.hasSuffix("s") else { continue }
+            if modals.contains(words[i]) || pluralSubjects.contains(words[i]) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Clipboard-path apply: put the corrected text on the pasteboard,

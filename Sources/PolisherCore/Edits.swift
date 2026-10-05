@@ -124,13 +124,16 @@ public func occurrences(of needle: String, in haystack: String) -> [ProbeRange] 
     return results
 }
 
-/// Convert anchored edits to span edits against `text`.
+/// Convert anchored edits to all candidate span edits against `text`,
+/// without dropping overlaps. Callers that need a guaranteed
+/// non-overlapping, change-bounded set should pass the result through
+/// `safeEditSubset`; `anchorEdits` below keeps the original
+/// first-by-location overlap behaviour for existing callers.
 ///
 /// - Anchors that don't occur are dropped and reported.
 /// - Repeated anchors consume occurrences in order (first edit takes the
 ///   first occurrence, second edit the next, ...).
-/// - Overlapping span edits are dropped (later one loses) and reported.
-public func anchorEdits(
+public func anchorCandidateEdits(
     _ anchored: [AnchoredEdit], in text: String
 ) -> (edits: [SpanEdit], dropped: [String]) {
     var dropped: [String] = []
@@ -153,6 +156,21 @@ public func anchorEdits(
     }
 
     spans.sort { $0.range.location < $1.range.location }
+    return (spans, dropped)
+}
+
+/// Convert anchored edits to span edits against `text`.
+///
+/// - Anchors that don't occur are dropped and reported.
+/// - Repeated anchors consume occurrences in order (first edit takes the
+///   first occurrence, second edit the next, ...).
+/// - Overlapping span edits are dropped (later one loses) and reported.
+public func anchorEdits(
+    _ anchored: [AnchoredEdit], in text: String
+) -> (edits: [SpanEdit], dropped: [String]) {
+    let candidate = anchorCandidateEdits(anchored, in: text)
+    let spans = candidate.edits
+    var dropped = candidate.dropped
     var accepted: [SpanEdit] = []
     var lastEnd = -1
     for span in spans {
@@ -214,6 +232,25 @@ public func applyEdits(_ edits: [SpanEdit], to text: String) -> String? {
         }
         return String(chars)
     }
+}
+
+/// The largest subset of edits, considered in text order, that passes
+/// validation together. Fix-in-place uses this when a model returns a
+/// mixture of small, safe corrections and one over-broad edit: applying
+/// the safe corrections is better than discarding all of them, while the
+/// over-broad edit is still never written.
+public func safeEditSubset(
+    _ edits: [SpanEdit], in text: String, maxChangeRatio: Double = 0.30
+) -> [SpanEdit] {
+    let sorted = edits.sorted { $0.range.location < $1.range.location }
+    var accepted: [SpanEdit] = []
+    for edit in sorted {
+        let candidate = accepted + [edit]
+        if case .success = validateEdits(candidate, in: text, maxChangeRatio: maxChangeRatio) {
+            accepted = candidate
+        }
+    }
+    return accepted
 }
 
 /// Character-level Levenshtein distance. Corpus paragraphs are short, so the

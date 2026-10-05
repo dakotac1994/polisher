@@ -12,6 +12,7 @@ Hard rules:
 - Only edit when the original is objectively wrong. Never edit for style, tone, word choice, formality, or personal preference.
 - Never change: contractions, hyphenation, Oxford commas, quote style, number formatting, or capitalization that could be intentional.
 - Never edit names, dates, amounts, URLs, code, or Markdown formatting, even if they look unusual.
+- Check subject-verb agreement and verb form carefully. After modal verbs (must, can, should, will) and after "to", use the base verb form: "must goes" -> "must go", "to eats" -> "to eat". These are clear grammar errors, not style choices.
 - Do not rephrase or restructure sentences.
 
 Return ONLY a JSON object in exactly this shape, with no other text:

@@ -20,3 +20,16 @@ python3 Tools/generate_corpus.py --verify  # counts + invariants only
 Schema per case: `id`, `category`, `text`, `expectedText`, `notes`.
 Scoring lives in `Sources/PolisherEval/`; results and the engine decision
 go in `docs/engine-decision.md`.
+
+## Regression set
+
+`regression.json` — 6 cases pinning the failures reported on 2026-10-05
+(modal/infinitive verb forms missed or blocked by the change-ratio guard,
+dense typos in a short selection, clean/protected text that must stay
+untouched). The XCTest suite covers the correction pipeline in CI; the
+live-model check runs on Aaron's Mac against the local Gemma server:
+
+```bash
+Tools/run-gemma-local.sh &   # or any OpenAI-compatible server
+Tools/run-regression.sh      # BASE_URL / MODEL overridable
+```

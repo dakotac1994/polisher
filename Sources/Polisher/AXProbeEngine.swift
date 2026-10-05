@@ -411,11 +411,29 @@ final class AXProbeEngine {
         guard let liveValue = stringAttribute(context.element, kAXValueAttribute),
               liveValue == context.value else { return false }
 
+        // The value the element should hold if the write lands. Path A's
+        // verification must use the CORRECTED selection length: the
+        // captured range has the original length, so any correction that
+        // changes the selection's length ("Hell" -> "Hello") failed
+        // verification even when the write had actually succeeded.
+        let nsContext = context.value as NSString
+        let expectedValue = nsContext.replacingCharacters(
+            in: NSRange(location: context.range.location, length: context.range.length),
+            with: corrected)
+
         // Path A: set selected-text attribute directly.
         let errA = AXUIElementSetAttributeValue(
             context.element, kAXSelectedTextAttribute as CFString, corrected as CFString)
         if errA == .success,
-           verify(context.element, range: context.range, expected: corrected) {
+           verify(context.element,
+                  range: ProbeRange(location: context.range.location, length: corrected.count),
+                  expected: corrected) {
+            return true
+        }
+        // The write may have landed even though the slice check raced a
+        // host-side update; accept only an exact whole-value match.
+        if let liveAfterA = stringAttribute(context.element, kAXValueAttribute),
+           liveAfterA == expectedValue {
             return true
         }
 

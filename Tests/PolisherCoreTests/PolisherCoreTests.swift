@@ -122,4 +122,69 @@ final class PolisherCoreTests: XCTestCase {
         XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
         XCTAssertEqual(applyEdits(edits, to: text), "Paul doesn't ship the weekly report on Fridays because the warehouse closes early.")
     }
+
+    // MARK: Fix-in-place regressions (reported 2026-10-05)
+
+    func testReportedSentenceMinimalEditsApplySafely() {
+        // Aaron's report: "I must goes to home to eats emails." produced
+        // either "No issues found" or the unsafe-change guard. The minimal
+        // anchored corrections the prompt now asks for must anchor, pass
+        // the Levenshtein change-ratio guard, and apply exactly.
+        let text = "I must goes to home to eats emails."
+        let raw = "{\"edits\":[{\"original\":\"must goes\",\"replacement\":\"must go\",\"type\":\"grammar\"},{\"original\":\"to eats\",\"replacement\":\"to eat\",\"type\":\"grammar\"}]}"
+        let parsed = parseEditsJSON(raw)
+        XCTAssertEqual(parsed?.count, 2)
+        let (edits, dropped) = anchorEdits(parsed ?? [], in: text)
+        XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
+        XCTAssertEqual(applyEdits(edits, to: text), "I must go to home to eat emails.")
+    }
+
+    func testGrammarPromptNamesVerbFormErrors() {
+        // Prompt regression guard: if this rule is edited out, the
+        // reported missed-error family is likely to come back.
+        XCTAssertTrue(grammarSystemPrompt.contains("must goes"))
+        XCTAssertTrue(grammarSystemPrompt.contains("to eats"))
+        XCTAssertTrue(grammarSystemPrompt.contains("subject-verb agreement"))
+    }
+
+    func testParseEditsJSONToleratesCodeFence() {
+        let raw = "```json\n{\"edits\":[{\"original\":\"goes\",\"replacement\":\"go\",\"type\":\"grammar\"}]}\n```"
+        let parsed = parseEditsJSON(raw)
+        XCTAssertEqual(parsed, [AnchoredEdit(original: "goes", replacement: "go")])
+    }
+
+    func testSafeSubsetKeepsSmallFixAndDropsBroadRewrite() {
+        // The model sometimes returns one over-broad full-sentence
+        // rewrite alongside small safe fixes. The batch used to be
+        // discarded wholesale ("Fixes looked unsafe"); the safe subset
+        // must keep the small fix and never apply the broad one, even
+        // though the two overlap.
+        let text = "I must goes to home to eats emails."
+        let (candidates, dropped) = anchorCandidateEdits([
+            AnchoredEdit(
+                original: text,
+                replacement: "I need to go home and check my email right away."),
+            AnchoredEdit(original: "eats", replacement: "eat"),
+        ], in: text)
+        XCTAssertTrue(dropped.isEmpty, "unexpected drops: \(dropped)")
+        XCTAssertEqual(candidates.count, 2)
+
+        let safe = safeEditSubset(candidates, in: text)
+        XCTAssertEqual(safe.count, 1)
+        XCTAssertEqual(safe.first?.replacement, "eat")
+        XCTAssertEqual(applyEdits(safe, to: text), "I must goes to home to eat emails.")
+    }
+
+    func testSafeSubsetAppliesDenseLegitFixesWithinBudget() {
+        // Companion to the broad-rewrite case: dense but genuinely small
+        // corrections stay under the Levenshtein budget and all apply.
+        let text = "I must goes to home to eats emails."
+        let (candidates, _) = anchorCandidateEdits([
+            AnchoredEdit(original: "must goes", replacement: "must go"),
+            AnchoredEdit(original: "to eats", replacement: "to eat"),
+        ], in: text)
+        let safe = safeEditSubset(candidates, in: text)
+        XCTAssertEqual(safe.count, 2)
+        XCTAssertEqual(applyEdits(safe, to: text), "I must go to home to eat emails.")
+    }
 }
