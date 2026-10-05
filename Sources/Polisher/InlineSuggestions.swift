@@ -13,6 +13,7 @@ import PolisherCore
 final class InlineSuggestionController: NSObject {
     private let probe: AXProbeEngine
     private let logger: ProbeLogger
+    private let hud = HUDPanel()
 
     private var enabled: Bool {
         get { UserDefaults.standard.bool(forKey: "inlineEnabled") }
@@ -32,6 +33,11 @@ final class InlineSuggestionController: NSObject {
     private var suggestions: [InlineSuggestion] = []
     private var underlineWindows: [NSWindow] = []
     private var checkedValue: String = ""
+    /// The paragraph text the currently-drawn underlines belong to.
+    /// Underlines are only cleared when the paragraph actually changes —
+    /// a re-check that finds nothing in a *different* paragraph must not
+    /// wipe the markers for the paragraph they came from.
+    private var underlinesParagraph: String?
 
     private var cardPanel: NSPanel?
 
@@ -40,8 +46,8 @@ final class InlineSuggestionController: NSObject {
         self.logger = logger
         super.init()
         probe.onTextDidChange = { [weak self] in self?.textDidChange() }
-        probe.onFocusDidChange = { [weak self] in self?.clearOverlays() }
-        probe.onGeometryDidChange = { [weak self] in self?.clearOverlays() }
+        probe.onFocusDidChange = { [weak self] in self?.clearOverlays(reason: "focus changed") }
+        probe.onGeometryDidChange = { [weak self] in self?.clearOverlays(reason: "window geometry changed") }
     }
 
     var isEnabled: Bool { enabled }
@@ -116,8 +122,12 @@ final class InlineSuggestionController: NSObject {
             guard !safe.isEmpty else {
                 await MainActor.run {
                     self.lastCheckedParagraph = paragraph
-                    self.clearOverlays()
-                    self.suggestions = []
+                    if self.underlinesParagraph != paragraph {
+                        self.clearOverlays(reason: "re-check found no suggestions")
+                        self.suggestions = []
+                    } else {
+                        self.logger.log("Inline: re-check clean, keeping existing underlines")
+                    }
                 }
                 return
             }
@@ -147,16 +157,19 @@ final class InlineSuggestionController: NSObject {
                 self.lastCheckedParagraph = paragraph
                 self.checkedValue = context.value
                 self.suggestions = items
-                self.drawUnderlines()
-                self.logger.log("Inline: \(items.count) suggestion(s) in current paragraph")
+                self.underlinesParagraph = paragraph
+                self.drawUnderlines(reason: "new suggestions")
+                let withBounds = items.filter { $0.cocoaRect != nil }.count
+                self.logger.log("Inline: \(items.count) suggestion(s) in current paragraph (\(withBounds) with bounds)")
+                self.hud.show("\(items.count) suggestion\(items.count == 1 ? "" : "s") — ⌘⇧J to review", seconds: 2.5)
             }
         }
     }
 
     // MARK: - Underlines
 
-    private func drawUnderlines() {
-        clearOverlays()
+    private func drawUnderlines(reason: String = "redraw") {
+        clearOverlays(reason: reason)
         for item in suggestions {
             guard let frame = item.cocoaRect else { continue }
             let window = NSWindow(
@@ -173,15 +186,19 @@ final class InlineSuggestionController: NSObject {
         }
     }
 
-    private func clearOverlays() {
+    private func clearOverlays(reason: String) {
+        if !underlineWindows.isEmpty {
+            logger.log("Inline: clearing \(underlineWindows.count) underline(s) (\(reason))")
+        }
         for window in underlineWindows { window.orderOut(nil) }
         underlineWindows = []
     }
 
     private func clearAll() {
         debounceWork?.cancel()
-        clearOverlays()
+        clearOverlays(reason: "inline disabled")
         suggestions = []
+        underlinesParagraph = nil
         cardPanel?.orderOut(nil)
         cardPanel = nil
         lastCheckedParagraph = nil
@@ -304,7 +321,11 @@ final class InlineSuggestionController: NSObject {
             }
             await MainActor.run {
                 if ok {
-                    self.suggestions.remove(at: index)
+                    // Remove by range identity, not the original index:
+                    // concurrent applies (Apply All) shift indices.
+                    if let i = self.suggestions.firstIndex(where: { $0.range == item.range }) {
+                        self.suggestions.remove(at: i)
+                    }
                     self.lastCheckedParagraph = nil   // force a re-check of the new text
                     self.drawUnderlines()
                     self.buildCard()                  // refresh the rows
