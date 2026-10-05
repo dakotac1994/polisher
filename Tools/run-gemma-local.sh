@@ -24,12 +24,12 @@ find_gguf() {
   if [ -d "$hf" ]; then
     # Prefer E4B over E2B if both exist; skip the mtp- draft files.
     local f
-    f=$(find "$hf" -path "*gemma-4*" -name "*.gguf" ! -name "mtp-*" 2>/dev/null | sort | tail -1 || true)
+    f=$(find "$hf" -path "*gemma-4*" -name "*.gguf" ! -name "mtp-*" ! -name "mmproj-*" 2>/dev/null | sort | tail -1 || true)
     if [ -n "$f" ]; then echo "$f"; return 0; fi
   fi
   if [ -d "$HOME/models" ]; then
     local f
-    f=$(find "$HOME/models" -iname "*gemma*.gguf" ! -name "mtp-*" 2>/dev/null | sort | tail -1 || true)
+    f=$(find "$HOME/models" -iname "*gemma*.gguf" ! -name "mtp-*" ! -name "mmproj-*" 2>/dev/null | sort | tail -1 || true)
     if [ -n "$f" ]; then echo "$f"; return 0; fi
   fi
   return 1
