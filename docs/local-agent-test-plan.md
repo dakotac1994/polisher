@@ -6,7 +6,24 @@ template at the end. This plan covers the v1.0 (Milestone 4) build:
 everything from the v0.4 plan plus Dictionary, per-app instructions,
 Why? explanations, local stats, and onboarding.
 
-## 0. Prerequisites
+## 0. Start here: the GitHub issue thread (mandatory)
+
+This is the **first** step, before anything else. All communication with
+Spark happens in the test-round issue — not via Aaron, not in chat.
+
+1. Go to `https://github.com/dakotac1994/polisher/issues` and find the
+   open issue with the `test-round` label. Read the whole thread first —
+   Spark may have left notes, follow-ups, or retest requests there.
+2. Comment `Starting test round` when you begin.
+3. Comment per-section verdicts as you finish each section below
+   (one comment per section is fine).
+4. Blocked? Add the `blocked` label and comment with the exact error.
+   Don't burn retries.
+5. Report-only: do not change code. If a failure needs a code fix, say so
+   in the thread and wait — Spark pushes the fix and comments when it's
+   ready to retest.
+
+## 1. Prerequisites
 
 1. Repo is at `/opt/code/gh/dakotac1994/polisher` and on latest `main`:
    `git fetch origin && git reset --hard origin/main`
@@ -93,8 +110,8 @@ the write` is a **fail** — note the exact sentence and app.
 
 1. Settings… → **Per-app instructions**: bundle ID `com.apple.TextEdit`,
    instruction `Always use Oxford commas.` → Add / Update → Save.
-2. In TextEdit, select `I like apples, oranges and pears.` and press ⌘⇧F.
-   Expect: an edit inserting the Oxford comma (`oranges, and pears`).
+2. In TextEdit, select `I bought apples, bananas and cherries.` and press ⌘⇧F.
+   Expect: an edit inserting the Oxford comma (`bananas, and cherries`).
    (Model may or may not comply — record the actual behavior.)
 3. In Notes, select the same sentence and press ⌘⇧F. Expect: NO Oxford
    comma edit (per-app instruction must not leak into other apps).
@@ -183,18 +200,10 @@ paste it into chat:
    (the same method that was used for the initial clone).
 4. Tell Aaron the report file name — he will pull it from GitHub.
 
-## 13. Talk to Spark via the issue thread
+## 13. Close out
 
-GitHub issues are the task bus — use them instead of relaying through Aaron:
-
-- The active test round lives at
-  `https://github.com/dakotac1994/polisher/issues` (look for the
-  `test-round` label). Comment there as you go: started, per-section
-  verdicts, blockers.
-- Blocked? Comment with the `blocked` label and the exact error. Don't
-  burn retries.
-- If a failure needs a code fix, say so in the thread and wait — Spark
-  pushes the fix and comments when it's ready to retest.
+Comment the report file name on the test-round issue thread (step 0) and
+mention any disagreements with `docs/app-compat-matrix.md` there.
 
 ---
 

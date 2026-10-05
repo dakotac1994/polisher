@@ -9,7 +9,7 @@ FLOATING = hotkey sends text to the Floating Editor; SKIP = out of scope.
 | TextEdit | ✓ | ✓ | ✓ (A) | n/a | INLINE | Baseline Cocoa app — all proven 2026-10-05 (⌘⇧F applied, underlines bounded, no fallback needed) |
 | Notes | ✓ | ✓ | ✓ (A) | n/a | INLINE | Model variant `Helo → Help` seen once (temperature, not code); read/bounds/write all OK |
 | Mail (compose) | ✓ | ✓ | ✓ (A) | n/a | INLINE | Mail autocorrect fired before Polisher once (`Helo → Help`); disable Mail autocorrect for clean tests |
-| Safari (textarea) | ✓ | ? | ✓ (A) | n/a | INLINE? | Read/write OK via AXTextField on a data-URL page; bounds not exercised yet |
+| Safari (textarea) | ✓ | ✗ | ✓ (B) | n/a | INLINE | Read/write OK via AXTextField on a data-URL page; `boundsForRange` is not a parameterized attribute in Safari web areas on macOS 26 → no underlines, but the ⌘⇧J card still lists and applies; write needed PATH B (whole-value rewrite) |
 | Chrome (textarea) | ? | ? | ? | ? | ? | Chromium AX needs the tree awake; may need a click first |
 | Pages | ? | ? | ? | ? | ? | |
 | Microsoft Word | ? | ? | ? | ? | ? | Refine: stale text location after scrolling |
