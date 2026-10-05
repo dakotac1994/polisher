@@ -163,6 +163,26 @@ Open the log: Polisher menu → **Show Log Window (⌘⇧L)**, or read
 failure report — lines starting `FixInPlace:` / `FixInPlace write:` /
 `Inline:` name the exact failing stage.
 
+## 12. Write the report into the repo and push it
+
+Write the report **directly into the repo** as a new file — do not just
+paste it into chat:
+
+1. File name: `docs/test-report-v1.0-<YYYYMMDD>.md`
+   (e.g. `docs/test-report-v1.0-20261005.md`). If a report for today
+   already exists, append `-2`, `-3`, etc.
+2. Use the report template below. Report-only: do not change any code.
+3. Commit and push from the repo root:
+   ```bash
+   cd /opt/code/gh/dakotac1994/polisher
+   git add docs/test-report-v1.0-<YYYYMMDD>.md
+   git commit -m "Add local-agent test report for v1.0 (<YYYYMMDD>)"
+   git push origin main
+   ```
+   If `git push` asks for credentials, use the repo's existing auth
+   (the same method that was used for the initial clone).
+4. Tell Aaron the report file name — he will pull it from GitHub.
+
 ---
 
 ## Report template
