@@ -59,14 +59,50 @@ public func anchorNormalized(_ s: String) -> String {
     return out
 }
 
-/// Occurrences of `needle` in `haystack`, falling back to
-/// quote/dash-normalized matching when exact matching finds nothing.
+/// Occurrences of `needle` in `haystack`, with fallbacks for the ways
+/// models mangle anchors:
+/// 1. exact
+/// 2. quote/dash-normalized (1:1, offsets carry over)
+/// 3. apostrophe-insensitive: models drop apostrophes entirely
+///    ("Paul dont" for "Paul don’t") — uses an index map back to the
+///    original offsets since stripping changes lengths.
 public func occurrencesWithFallback(of needle: String, in haystack: String) -> [ProbeRange] {
     let exact = occurrences(of: needle, in: haystack)
     if !exact.isEmpty { return exact }
+
     let normalizedNeedle = anchorNormalized(needle)
-    guard normalizedNeedle != needle else { return [] }
-    return occurrences(of: normalizedNeedle, in: anchorNormalized(haystack))
+    if normalizedNeedle != needle {
+        let normalized = occurrences(of: normalizedNeedle, in: anchorNormalized(haystack))
+        if !normalized.isEmpty { return normalized }
+    }
+
+    // Apostrophe-insensitive: strip ', ’, ‘ from both sides.
+    func stripped(_ s: String) -> (chars: [Character], map: [Int]) {
+        var chars: [Character] = []
+        var map: [Int] = []
+        for (i, ch) in Array(s).enumerated() {
+            if ch == "'" || ch == "\u{2019}" || ch == "\u{2018}" { continue }
+            chars.append(ch)
+            map.append(i)
+        }
+        return (chars, map)
+    }
+    let (hayChars, hayMap) = stripped(haystack)
+    let (ndlChars, _) = stripped(needle)
+    guard !ndlChars.isEmpty, ndlChars.count <= hayChars.count else { return [] }
+    var results: [ProbeRange] = []
+    var i = 0
+    while i + ndlChars.count <= hayChars.count {
+        if Array(hayChars[i..<(i + ndlChars.count)]) == ndlChars {
+            let start = hayMap[i]
+            let end = hayMap[i + ndlChars.count - 1]
+            results.append(ProbeRange(location: start, length: end - start + 1))
+            i += max(ndlChars.count, 1)
+        } else {
+            i += 1
+        }
+    }
+    return results
 }
 
 /// Find every Character-offset range where `needle` occurs in `haystack`.
