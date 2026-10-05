@@ -14,7 +14,7 @@ struct NoopEngine: EvalEngine {
 /// Any OpenAI-compatible chat endpoint. This is how the bake-off tests
 /// models/runtimes without embedding each one yet:
 ///   - llama.cpp:  llama-server (GGUF, e.g. Qwen3-4B)     http://localhost:8080/v1
-///   - Ollama:     ollama serve (qwen3:4b)                http://localhost:11434/v1
+///   - Ollama:     ollama serve (qwen3.5:4b)                http://localhost:11434/v1
 ///   - LM Studio:  local server                           http://localhost:1234/v1
 ///   - MLX:        SwiftLM / basalt / mlx server          http://localhost:8080/v1 (varies)
 struct OpenAICompatibleEngine: EvalEngine {

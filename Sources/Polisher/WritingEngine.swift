@@ -21,7 +21,7 @@ final class PolisherSettings {
         set { defaults.set(newValue, forKey: "httpBaseURL") }
     }
     var httpModel: String {
-        get { defaults.string(forKey: "httpModel") ?? "qwen3:4b" }
+        get { defaults.string(forKey: "httpModel") ?? "qwen3.5:4b" }
         set { defaults.set(newValue, forKey: "httpModel") }
     }
     var customInstruction: String {

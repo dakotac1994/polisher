@@ -23,7 +23,7 @@ processing on your own Mac. No account, no licensing, no telemetry.
    you came from; **Copy** puts it on the clipboard.
 5. **Settings…** (menu bar) chooses the engine:
    - **Apple Foundation Models** — built into macOS 26, zero download (default)
-   - **Local server** — Ollama (`localhost:11434/v1`, model `qwen3:4b`),
+   - **Local server** — Ollama (`localhost:11434/v1`, model `qwen3.5:4b`),
      llama-server (8080), or LM Studio (1234)
 
 The engine decision from the M0 bake-off (`docs/engine-bakeoff.md`) will

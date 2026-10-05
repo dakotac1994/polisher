@@ -6,7 +6,7 @@ import PolisherCore
 /// Usage:
 ///   PolisherEval --corpus Tests/EvalCorpus/corpus.json --engine noop
 ///   PolisherEval --corpus ... --engine fm
-///   PolisherEval --corpus ... --engine http --base-url http://localhost:11434/v1 --model qwen3:4b
+///   PolisherEval --corpus ... --engine http --base-url http://localhost:11434/v1 --model qwen3.5:4b
 ///   PolisherEval ... --out report.json --limit 20
 ///
 /// Exit code is 0 when the run completes (scores are data, not pass/fail);
@@ -42,7 +42,7 @@ struct PolisherEval {
             engine = makeFoundationModelsEngine() ?? UnavailableFMEngine()
         case "http":
             let base = value(for: "--base-url") ?? "http://localhost:11434/v1"
-            let model = value(for: "--model") ?? "qwen3:4b"
+            let model = value(for: "--model") ?? "qwen3.5:4b"
             engine = OpenAICompatibleEngine(name: "http(\(model) @ \(base))", baseURL: base, model: model)
         default:
             FileHandle.standardError.write("error: unknown --engine \(engineKind) (noop|fm|http)\n".data(using: .utf8)!)

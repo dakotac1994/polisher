@@ -145,10 +145,11 @@ final class FloatingEditorController: NSObject {
 
     func refreshStatus() {
         Task { [weak self] in
+            guard let self else { return }
             let engine = makeWritingEngine()
             let status = await engine.status()
-            await MainActor.run {
-                self?.statusLabel.stringValue = "Engine: \(engine.displayName) — \(status)"
+            await MainActor.run { [self] in
+                self.statusLabel.stringValue = "Engine: \(engine.displayName) — \(status)"
             }
         }
     }
@@ -174,13 +175,14 @@ final class FloatingEditorController: NSObject {
                     )
                     all.append(contentsOf: edits)
                 }
-                await MainActor.run {
-                    self.currentEdits = all
+                let edits = all
+                await MainActor.run { [self] in
+                    self.currentEdits = edits
                     self.renderSuggestions()
-                    self.setStatus(all.isEmpty ? "No issues found." : "\(all.count) suggestion(s). Click Apply on the ones you want.")
+                    self.setStatus(edits.isEmpty ? "No issues found." : "\(edits.count) suggestion(s). Click Apply on the ones you want.")
                 }
             } catch {
-                await MainActor.run { self.setStatus("Check failed: \(error.localizedDescription)") }
+                await MainActor.run { [self] in self.setStatus("Check failed: \(error.localizedDescription)") }
             }
         }
     }
@@ -251,14 +253,15 @@ final class FloatingEditorController: NSObject {
             do {
                 let engine = makeWritingEngine()
                 let result = try await engine.rewrite(text: text, instruction: Self.rewritePresets[idx].instruction)
-                await MainActor.run {
+                let resultText = result
+                await MainActor.run { [self] in
                     self.textView.selectAll(nil)
-                    self.textView.insertText(result, replacementRange: NSRange(location: 0, length: (text as NSString).length))
+                    self.textView.insertText(resultText, replacementRange: NSRange(location: 0, length: (text as NSString).length))
                     self.clearSuggestions()
                     self.setStatus("Rewritten. Undo with ⌘Z if you don't like it.")
                 }
             } catch {
-                await MainActor.run { self.setStatus("Rewrite failed: \(error.localizedDescription)") }
+                await MainActor.run { [self] in self.setStatus("Rewrite failed: \(error.localizedDescription)") }
             }
         }
     }

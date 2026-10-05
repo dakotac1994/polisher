@@ -25,11 +25,16 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         w.title = "Polisher Settings"
         w.isReleasedWhenClosed = false
 
-        let grid = NSGridView(rows: 5, columns: 2)
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        grid.column(at: 0).xPlacement = .trailing
-        grid.rowSpacing = 8
-        grid.columnSpacing = 8
+        func formRow(_ label: String, _ field: NSView) -> NSStackView {
+            let name = NSTextField(labelWithString: label)
+            name.alignment = .right
+            name.widthAnchor.constraint(equalToConstant: 135).isActive = true
+            field.widthAnchor.constraint(greaterThanOrEqualToConstant: 270).isActive = true
+            let row = NSStackView(views: [name, field])
+            row.orientation = .horizontal
+            row.spacing = 8
+            return row
+        }
 
         enginePopup = NSPopUpButton()
         enginePopup.addItems(withTitles: PolisherSettings.EngineKind.allCases.map(\.rawValue))
@@ -38,10 +43,15 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         instructionField = NSTextField()
         instructionField.placeholderString = "e.g. Prefer American spelling; keep it terse"
 
-        grid.addRow(with: [NSTextField(labelWithString: "Engine:"), enginePopup])
-        grid.addRow(with: [NSTextField(labelWithString: "Server URL:"), baseField])
-        grid.addRow(with: [NSTextField(labelWithString: "Model:"), modelField])
-        grid.addRow(with: [NSTextField(labelWithString: "Custom instruction:"), instructionField])
+        let grid = NSStackView(views: [
+            formRow("Engine:", enginePopup),
+            formRow("Server URL:", baseField),
+            formRow("Model:", modelField),
+            formRow("Custom instruction:", instructionField),
+        ])
+        grid.orientation = .vertical
+        grid.alignment = .leading
+        grid.spacing = 8
 
         let save = NSButton(title: "Save", target: self, action: #selector(saveTapped))
         save.bezelStyle = .rounded
