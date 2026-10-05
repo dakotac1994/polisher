@@ -46,8 +46,9 @@ final class FixInPlaceController {
                 return
             }
             self.logger.log("FixInPlace: captured \(copied.count) chars via clipboard")
-            self.start(text: copied, targetPID: targetPID) { [weak self] corrected in
-                await MainActor.run { self?.pasteOver(corrected: corrected, targetPID: targetPID) ?? false }
+            let controller = self
+            controller.start(text: copied, targetPID: targetPID) { corrected in
+                await MainActor.run { controller.pasteOver(corrected: corrected, targetPID: targetPID) }
             }
         }
     }
