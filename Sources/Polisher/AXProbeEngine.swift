@@ -347,6 +347,37 @@ final class AXProbeEngine {
         return got == expected
     }
 
+    // MARK: - Selection capture (M1 Floating Editor)
+
+    /// The watched app's current selected text, via AX. Nil when the app
+    /// does not expose it (then use the clipboard path below).
+    func selectedTextViaAX() -> String? {
+        guard let focused = focusedElement() else { return nil }
+        let text = stringAttribute(focused, kAXSelectedTextAttribute)
+        return (text?.isEmpty == false) ? text : nil
+    }
+
+    /// Capture the selection by simulating Cmd+C, then restore the user's
+    /// previous clipboard. The Floating Editor calls this when AX has no
+    /// selected text. Completion runs on the main queue.
+    func captureSelectionViaClipboard(completion: @escaping (String?) -> Void) {
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        let source = CGEventSource(stateID: .hidSystemState)
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: true)
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: false)
+        keyDown?.flags = .maskCommand
+        keyUp?.flags = .maskCommand
+        keyDown?.post(tap: .cghidEventTap)
+        keyUp?.post(tap: .cghidEventTap)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            let copied = pasteboard.string(forType: .string)
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+            completion((copied?.isEmpty == false) ? copied : nil)
+        }
+    }
+
     // MARK: - Clipboard fallback probe
 
     /// Simulates Cmd+C in the watched app, reads the pasteboard, restores it.

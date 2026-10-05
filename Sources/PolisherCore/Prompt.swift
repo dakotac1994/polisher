@@ -1,0 +1,43 @@
+import Foundation
+
+/// Shared grammar prompt + response parsing. Used by PolisherEval (M0
+/// bake-off) and by the app's engines (M1+) so every engine is judged —
+/// and runs — against exactly the same contract.
+
+public let grammarSystemPrompt = """
+You are a grammar correction engine. Fix ONLY grammar, spelling, and punctuation mistakes in the user's text. Do not rephrase, do not change style, tone, word choice, names, numbers, dates, URLs, code, or Markdown formatting. If the text is already correct, return an empty edits list.
+
+Return ONLY a JSON object in exactly this shape, with no other text:
+{"edits":[{"original":"<exact substring from the text>","replacement":"<corrected substring>","type":"grammar"}]}
+
+Each "original" must be copied exactly from the text, character for character, and be the smallest substring that needs to change.
+"""
+
+/// Parse an engine's raw response into anchored edits. Tolerant: finds the
+/// first {...} block, tolerates markdown fences. Returns nil when the
+/// response contains no valid edits JSON.
+public func parseEditsJSON(_ raw: String) -> [AnchoredEdit]? {
+    var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if candidate.hasPrefix("```") {
+        candidate = candidate
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    guard let start = candidate.firstIndex(of: "{"),
+          let end = candidate.lastIndex(of: "}") else { return nil }
+    let jsonText = String(candidate[start...end])
+    struct Response: Decodable {
+        struct Edit: Decodable {
+            var original: String
+            var replacement: String
+            var type: String?
+        }
+        var edits: [Edit]
+    }
+    guard let data = jsonText.data(using: .utf8),
+          let decoded = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+    return decoded.edits.map {
+        AnchoredEdit(original: $0.original, replacement: $0.replacement, type: $0.type ?? "grammar")
+    }
+}

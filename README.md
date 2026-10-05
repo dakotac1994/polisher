@@ -4,14 +4,35 @@ A **personal, local-first** macOS writing assistant in the Refine class:
 grammar/fluency suggestions inside the apps you already write in, with all
 processing on your own Mac. No account, no licensing, no telemetry.
 
-> **Status: Phase 0 — AX spike.** This build is not the writing assistant
-> yet. It is a probe that answers, per host app, the three questions the
-> whole product depends on:
->
-> 1. Can we **read** the focused element's text + selection via Accessibility?
-> 2. Can we get **screen bounds** for a text range (needed to draw underlines)?
-> 3. Can we **write** a correction back without corrupting surrounding text —
->    and where not, does the **clipboard fallback** work instead?
+> **Status: M1 — Floating Editor (v0.2).** Phase 0 (AX spike) verified on a
+> real Mac; Milestone 0 shipped the eval corpus + engine bake-off harness.
+> This build adds the Floating Editor: select text anywhere, ⌘⇧E, check it
+> with a local engine, apply corrections one by one, rewrite with presets,
+> paste back.
+
+## Use the Floating Editor
+
+1. Build/launch the app (below). It lives in the menu bar as **✦ Polisher**.
+2. Grant **Accessibility** (System Settings → Privacy & Security → Accessibility).
+3. In any app, select text and press **⌘⇧E** (selection captured via AX, or
+   clipboard fallback). Or open the editor and type/paste text yourself.
+4. **Check** → suggestions appear as `original → replacement` rows;
+   **Apply** the ones you want, or **Apply All**. **Rewrite** applies a
+   preset (Professional, Friendly, Concise, Clear, Confident, Simpler,
+   Expand) to the whole text. **Paste Back** returns the text to the app
+   you came from; **Copy** puts it on the clipboard.
+5. **Settings…** (menu bar) chooses the engine:
+   - **Apple Foundation Models** — built into macOS 26, zero download (default)
+   - **Local server** — Ollama (`localhost:11434/v1`, model `qwen3:4b`),
+     llama-server (8080), or LM Studio (1234)
+
+The engine decision from the M0 bake-off (`docs/engine-bakeoff.md`) will
+set the long-term default; both engines stay behind the same protocol.
+
+## Run the Phase 0 spike (still available)
+
+The probe that answers, per host app: can we read its text, get selection
+bounds, and write a correction back safely?
 
 Working name: Polisher. Plan: `../refine-clone-plan/PLAN.md` (in the Muse
 workspace; key decisions — personal tool, local-first, Swift native — are

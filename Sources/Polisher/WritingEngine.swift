@@ -1,0 +1,138 @@
+import Foundation
+import PolisherCore
+
+/// Persistent settings for the real build. Personal tool, single Mac:
+/// UserDefaults is enough (no iCloud, no database).
+final class PolisherSettings {
+    static let shared = PolisherSettings()
+    private let defaults = UserDefaults.standard
+
+    enum EngineKind: String, CaseIterable {
+        case foundationModels = "Apple Foundation Models"
+        case http = "Local server (Ollama / llama.cpp / LM Studio)"
+    }
+
+    var engineKind: EngineKind {
+        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .foundationModels }
+        set { defaults.set(newValue.rawValue, forKey: "engineKind") }
+    }
+    var httpBaseURL: String {
+        get { defaults.string(forKey: "httpBaseURL") ?? "http://localhost:11434/v1" }
+        set { defaults.set(newValue, forKey: "httpBaseURL") }
+    }
+    var httpModel: String {
+        get { defaults.string(forKey: "httpModel") ?? "qwen3:4b" }
+        set { defaults.set(newValue, forKey: "httpModel") }
+    }
+    var customInstruction: String {
+        get { defaults.string(forKey: "customInstruction") ?? "" }
+        set { defaults.set(newValue, forKey: "customInstruction") }
+    }
+
+    private init() {}
+}
+
+/// What the Floating Editor needs from an engine. The M0 bake-off winner
+/// plugs in here; until that decision lands, both engines ship and the
+/// user picks in Settings.
+protocol WritingEngine {
+    var displayName: String { get }
+    /// Human-readable readiness, e.g. "Ready" / "Apple Intelligence is off".
+    func status() async -> String
+    func check(text: String, customInstruction: String) async throws -> [AnchoredEdit]
+    func rewrite(text: String, instruction: String) async throws -> String
+}
+
+enum WritingEngineError: Error, LocalizedError {
+    case unavailable(String)
+    case badResponse(String)
+    case http(Int, String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable(let why): return why
+        case .badResponse(let why): return "Bad engine response: \(why)"
+        case .http(let code, _): return "Local server returned HTTP \(code)"
+        }
+    }
+}
+
+func makeWritingEngine() -> WritingEngine {
+    switch PolisherSettings.shared.engineKind {
+    case .foundationModels:
+        return FoundationWritingEngine()
+    case .http:
+        return HTTPWritingEngine(
+            baseURL: PolisherSettings.shared.httpBaseURL,
+            model: PolisherSettings.shared.httpModel
+        )
+    }
+}
+
+// MARK: - OpenAI-compatible local server engine
+
+struct HTTPWritingEngine: WritingEngine {
+    var baseURL: String
+    var model: String
+    var displayName: String { "Local server: \(model)" }
+
+    func status() async -> String {
+        guard let url = URL(string: baseURL + "/models") else { return "Bad server URL" }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 3
+        do {
+            let (_, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
+            return code == 200 ? "Ready (\(model) @ \(baseURL))" : "Server answered HTTP \(code)"
+        } catch {
+            return "Server not reachable at \(baseURL) — start Ollama / llama-server / LM Studio"
+        }
+    }
+
+    private func chat(system: String, user: String) async throws -> String {
+        guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespaces) + "/chat/completions") else {
+            throw WritingEngineError.unavailable("Bad server URL: \(baseURL)")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 120
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": model, "temperature": 0,
+            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+        ])
+        let (data, resp) = try await URLSession.shared.data(for: request)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
+        guard code == 200 else {
+            throw WritingEngineError.http(code, String(data: data, encoding: .utf8) ?? "")
+        }
+        struct ChatResponse: Decodable {
+            struct Choice: Decodable {
+                struct Message: Decodable { var content: String }
+                var message: Message
+            }
+            var choices: [Choice]
+        }
+        let decoded = try JSONDecoder().decode(ChatResponse.self, from: data)
+        guard let content = decoded.choices.first?.message.content else {
+            throw WritingEngineError.badResponse("empty choices")
+        }
+        return content
+    }
+
+    func check(text: String, customInstruction: String) async throws -> [AnchoredEdit] {
+        var system = grammarSystemPrompt
+        if !customInstruction.isEmpty { system += "\nAdditional instruction: \(customInstruction)" }
+        let raw = try await chat(system: system, user: text)
+        guard let edits = parseEditsJSON(raw) else {
+            throw WritingEngineError.badResponse("not valid edits JSON")
+        }
+        return edits
+    }
+
+    func rewrite(text: String, instruction: String) async throws -> String {
+        let system = "You rewrite text. \(instruction) Preserve all names, numbers, dates, URLs, code, and Markdown formatting. Return ONLY the rewritten text, no commentary."
+        return try await chat(system: system, user: text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

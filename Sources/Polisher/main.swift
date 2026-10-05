@@ -1,13 +1,13 @@
 import AppKit
 import ApplicationServices
 
-/// Polisher — Phase 0 AX spike.
+/// Polisher — personal, local-first writing assistant.
 ///
-/// A menu-bar probe that answers, per host app: can we read its text,
-/// get selection bounds on screen, and write a correction back safely?
-/// Personal tool, local-first (see ../refine-clone-plan/PLAN.md).
+/// Phase 0 AX spike (probe hotkeys below) + M1 Floating Editor.
+/// Personal tool, local-first (see docs/real-build-plan.md).
 ///
 /// Hotkeys (work while another app is focused):
+///   Cmd+Shift+E  Open Floating Editor with the current selection
 ///   Cmd+Shift+P  Probe focused element now
 ///   Cmd+Shift+O  Show overlay on selection bounds (geometry test)
 ///   Cmd+Shift+U  Write test: UPPERCASE the selection (throwaway text only!)
@@ -15,9 +15,13 @@ import ApplicationServices
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = ProbeLogger()
     private lazy var engine = AXProbeEngine(logger: logger)
+    private lazy var editor = FloatingEditorController()
+    private lazy var settings = SettingsController()
     private var statusItem: NSStatusItem?
     private var logWindow: NSWindow?
     private var logTextView: NSTextView?
+    /// The app that was frontmost before Polisher/editor took focus.
+    private var lastExternalPID: pid_t = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -43,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "✦ Polisher"
         let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: "Floating Editor  (⌘⇧E)", action: #selector(openEditor), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Probe Focused Element  (⌘⇧P)", action: #selector(probeNow), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Show Overlay on Selection  (⌘⇧O)", action: #selector(showOverlay), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Write Test: UPPERCASE Selection  (⌘⇧U)", action: #selector(writeTest), keyEquivalent: ""))
@@ -101,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyManager.shared.register(id: 2, keyCode: 31) { [weak self] in self?.showOverlay() }    // O
         HotKeyManager.shared.register(id: 3, keyCode: 32) { [weak self] in self?.writeTest() }      // U
         HotKeyManager.shared.register(id: 4, keyCode: 37) { [weak self] in self?.showLog() }        // L
+        HotKeyManager.shared.register(id: 5, keyCode: 14) { [weak self] in self?.openEditor() }     // E
     }
 
     // MARK: Frontmost app tracking
@@ -111,14 +119,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil, queue: .main
         ) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            if app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+                self?.lastExternalPID = app.processIdentifier
+            }
             self?.engine.watch(app: app)
         }
         if let front = NSWorkspace.shared.frontmostApplication {
+            lastExternalPID = front.processIdentifier
             engine.watch(app: front)
         }
     }
 
     // MARK: Actions
+
+    /// Summon the Floating Editor with the current selection: AX selected
+    /// text first, clipboard capture as the universal fallback.
+    @objc private func openEditor() {
+        let pid = lastExternalPID
+        if let selected = engine.selectedTextViaAX() {
+            logger.log("Editor: captured \(selected.count) chars via AX")
+            editor.show(text: selected, fromPID: pid)
+            return
+        }
+        engine.captureSelectionViaClipboard { [weak self] copied in
+            if let copied {
+                self?.logger.log("Editor: captured \(copied.count) chars via clipboard")
+            } else {
+                self?.logger.log("Editor: no selection captured — opening empty")
+            }
+            self?.editor.show(text: copied, fromPID: pid)
+        }
+    }
+
+    @objc private func openSettings() {
+        settings.onSaved = { [weak self] in self?.editor.refreshStatus() }
+        settings.show()
+    }
 
     @objc private func probeNow() { engine.probeNow(reason: "manual-hotkey") }
     @objc private func showOverlay() { engine.showOverlayForSelection() }
