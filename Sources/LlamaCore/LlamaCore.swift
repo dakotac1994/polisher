@@ -156,7 +156,9 @@ public actor LlamaCore {
             return .failure(.loadFailed("model has no vocabulary"))
         }
         var cparams = llama_context_default_params()
-        cparams.n_ctx = 8192
+        // Match llama-server's default: 4096 (was 8192). Halves KV memory;
+        // tests whether context size explains the per-token gap vs server.
+        cparams.n_ctx = 4096
         guard let context = llama_init_from_model(model, cparams) else {
             llama_model_free(model)
             return .failure(.loadFailed("llama_init_from_model returned NULL"))
