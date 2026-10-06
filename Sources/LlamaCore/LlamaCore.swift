@@ -120,8 +120,13 @@ public actor LlamaCore {
         loadState = .loading
         let sink = Unmanaged.passRetained(ProgressSink(continuation))
         Task.detached(priority: .userInitiated) { [weak self] in
-            let result = Self.blockingLoad(url: url, sink: sink.takeRetainedValue())
+            let sinkValue = sink.takeRetainedValue()
+            let result = Self.blockingLoad(url: url, sink: sinkValue)
             await self?.finishLoad(result)
+            // Terminate the progress stream. Without this, `for await`
+            // consumers hang forever even after progress reaches 100%.
+            sinkValue.continuation.yield(1.0)
+            sinkValue.continuation.finish()
         }
         return stream
     }
