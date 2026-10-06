@@ -1,10 +1,10 @@
-# Polisher — Local Agent Test Plan (v1.0)
+# Polisher — Local Agent Test Plan (v1.1)
 
 Instructions for an AI agent running **on Aaron's Mac** (macOS 26.6.2,
 M3 Pro, 3 displays). Work top to bottom. Record everything in the report
-template at the end. This plan covers the v1.0 (Milestone 4) build:
-everything from the v0.4 plan plus Dictionary, per-app instructions,
-Why? explanations, local stats, and onboarding.
+template at the end. This plan covers the v1.1 (Milestone 5) build:
+everything from the v1.0 plan plus **autocomplete** (Cotypist-style ghost
+text + Tab to accept, ⌘⇧A).
 
 ## 0. Start here: the GitHub issue thread (mandatory)
 
@@ -180,20 +180,62 @@ Open the log: Polisher menu → **Show Log Window (⌘⇧L)**, or read
 failure report — lines starting `FixInPlace:` / `FixInPlace write:` /
 `Inline:` name the exact failing stage.
 
+## 14. M5 — Autocomplete ⌘⇧A (new in v1.1)
+
+Autocomplete is **off by default**. It shows gray ghost text at the caret
+~0.6 s after typing stops; Tab accepts, Escape dismisses. It needs the
+local model server (auto-started at launch when autocomplete is enabled).
+
+Fast path: `./Tools/verify-autocomplete.sh` runs the scripted version of
+steps 2–4 below (it handles the Accessibility re-grant dance itself, but
+pauses once for the manual `+` step — the terminal running it needs
+Accessibility permission for the keystrokes). If you run it manually
+instead, do the Accessibility grant from section 1 step 3 first.
+
+1. Enable: Polisher menu → **Autocomplete (⌘⇧A)** — checkmark appears.
+   (Toggling twice must return to the off state; off = step 2 shows nothing.)
+2. New TextEdit document. Type `The quick brown fox jumps over the lazy`
+   and **stop typing**. Wait ~2 s.
+   Expect: gray ghost text `dog.` appears right after the caret.
+3. Press **Tab**. Expect: `dog.` inserted —
+   `The quick brown fox jumps over the lazy dog.` — ghost gone.
+   A literal tab character here is a **fail** (ghost wasn't showing or the
+   key tap didn't intercept — grab the `Autocomplete:` log lines).
+4. New line. Type the fragment again, wait for the ghost, press **Escape**.
+   Expect: ghost dismissed, text unchanged.
+5. Type the fragment **without pausing** (keep typing steadily) and press
+   Tab mid-stream. Expect: a literal tab — ordinary Tab must pass through
+   when no suggestion is showing.
+6. Ghost showing → type one more character. Expect: ghost disappears
+   (stale suggestion invalidated, a new request starts).
+7. Per-app skip: Settings… → autocomplete skip list → add
+   `com.apple.TextEdit`. Type the fragment in TextEdit — expect NO ghost.
+   Remove the entry afterwards.
+8. Regression: with autocomplete still on, run section 3 (⌘⇧F) sentence 1
+   and section 6 steps 1–3 (inline underlines) — all must still work with
+   autocomplete enabled.
+9. Disable autocomplete (⌘⇧A, checkmark off) when done.
+
+Failure notes to capture: ghost never appears (check server is up:
+`curl -s http://localhost:8080/health`); ghost appears at the wrong
+position; Tab inserts a tab AND the completion; ghost text visible in
+screenshots of other apps (it must only show in the watched app).
+Include the `Autocomplete:` lines from the log (section 11).
+
 ## 12. Write the report into the repo and push it
 
 Write the report **directly into the repo** as a new file — do not just
 paste it into chat:
 
-1. File name: `docs/test-report-v1.0-<YYYYMMDD>.md`
-   (e.g. `docs/test-report-v1.0-20261005.md`). If a report for today
+1. File name: `docs/test-report-v1.1-<YYYYMMDD>.md`
+   (e.g. `docs/test-report-v1.1-20261006.md`). If a report for today
    already exists, append `-2`, `-3`, etc.
 2. Use the report template below. Report-only: do not change any code.
 3. Commit and push from the repo root:
    ```bash
    cd /opt/code/gh/dakotac1994/polisher
-   git add docs/test-report-v1.0-<YYYYMMDD>.md
-   git commit -m "Add local-agent test report for v1.0 (<YYYYMMDD>)"
+   git add docs/test-report-v1.1-<YYYYMMDD>.md
+   git commit -m "Add local-agent test report for v1.1 (<YYYYMMDD>)"
    git push origin main
    ```
    If `git push` asks for credentials, use the repo's existing auth
@@ -210,13 +252,14 @@ mention any disagreements with `docs/app-compat-matrix.md` there.
 ## Report template
 
 ```markdown
-## Polisher v1.0 test report — <date>
+## Polisher v1.1 test report — <date>
 
 Environment: <macOS version, server model, Polisher commit>
 
 ### Headless
 - swift test: PASS / FAIL / ENV-LIMITED (<notes>)
 - run-regression.sh: PASS / FAIL (<notes>)
+- verify-autocomplete.sh: PASS / FAIL (<notes>)
 
 ### Onboarding: PASS / FAIL (<notes>)
 ### ⌘⇧F (TextEdit)
@@ -229,6 +272,11 @@ Environment: <macOS version, server model, Polisher commit>
   Apply All result: <text after — must be fully corrected>
 ### ⌘⇧E smoke: PASS / FAIL
 ### Local stats: PASS / FAIL (<counts seen>)
+### Autocomplete ⌘⇧A (M5)
+- ghost appeared: Y/N (<ghost text>); Tab accepted: Y/N (<final text>);
+  Escape dismissed: Y/N; Tab passthrough (no ghost): Y/N;
+  stale invalidation: Y/N; per-app skip: Y/N;
+  ⌘⇧F + inline regression with autocomplete on: PASS / FAIL
 ### App matrix: Notes …, Mail …, Safari … (disagreements with matrix: …)
 ### Multi-display: PASS / FAIL (<notes>)
 ### Failures (with log excerpts)
