@@ -77,6 +77,14 @@ final class AutocompleteController: NSObject {
             let bundleID = await MainActor.run { self.probe.watchedBundleID }
             if let id = bundleID, self.settings.autocompleteDisabledApps.contains(id) { return }
 
+            // Make sure the local model is up (same as FixInPlace/inline):
+            // without this, chat() just fails against a dead port.
+            if self.settings.engineKind == .http,
+               self.settings.httpBaseURL.contains("localhost:8080") {
+                let result = await LocalGemmaServer.ensureRunning()
+                await MainActor.run { self.logger.log("Autocomplete: local Gemma \(result)") }
+            }
+
             let engine = makeWritingEngine()
             let completion: String
             do {

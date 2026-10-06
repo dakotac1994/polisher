@@ -82,8 +82,8 @@ else
   STATUS=1
 fi
 
-echo "--- Autocomplete log lines ---"
-grep -a "Autocomplete" ~/Library/Logs/Polisher/probe.log 2>/dev/null | tail -6 || echo "(log not found)"
+echo "--- Autocomplete log lines (last 14) ---"
+grep -a "Autocomplete" ~/Library/Logs/Polisher/probe.log 2>/dev/null | tail -14 || echo "(log not found)"
 
 echo "=== 8. cleanup ==="
 defaults write com.aaroncross.polisher autocompleteEnabled -bool false
