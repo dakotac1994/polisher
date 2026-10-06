@@ -114,8 +114,9 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         statsSection.alignment = .leading
         statsSection.spacing = 8
 
-        autocompleteCheck = NSButton(checkboxWithTitle: "Enable autocomplete (ghost text, Tab to accept)",
-                                     target: nil, action: nil)
+        autocompleteCheck = NSButton()
+        autocompleteCheck.title = "Enable autocomplete (ghost text, Tab to accept)"
+        autocompleteCheck.setButtonType(.switch)
         autocompleteDisabledField = NSTextField()
         autocompleteDisabledField.placeholderString = "Never in these apps (bundle IDs, comma-separated): com.apple.Terminal, …"
         let autocompleteNote = NSTextField(labelWithString: "Experimental. Shows a gray continuation as you type in apps with text bounds; Tab accepts, Esc dismisses.")

@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import PolisherCore
 
 /// Autocomplete (M5): ghost-text continuation as you type, Tab to accept.
 /// Watches typing, asks the engine to continue the text before the caret,
