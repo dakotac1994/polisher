@@ -53,6 +53,8 @@ Key probe.log lines from passing test:
 [2026-10-06T08:12:20.943Z] Autocomplete: accepted ✓
 ```
 
+**Test output**: `The quick brown fox jumps over the lazy dog.`
+
 ## Regression: ⌘⇧F with Autocomplete ON
 - Ran section 3 (Fix in Place) regression with autocomplete still on. **PASS**
 - No collision between inline and autocomplete event taps. **PASS**
