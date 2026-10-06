@@ -1,17 +1,53 @@
 import llama
 import Foundation
 
+/// Errors from the embedded engine.
+public enum LlamaError: Error, LocalizedError {
+    case notLoaded
+    case loadFailed(String)
+    case tokenizeFailed
+    case decodeFailed
+
+    public var errorDescription: String? {
+        switch self {
+        case .notLoaded: return "Model not loaded"
+        case .loadFailed(let why): return "Model load failed: \(why)"
+        case .tokenizeFailed: return "Tokenization failed"
+        case .decodeFailed: return "Decode failed"
+        }
+    }
+}
+
 /// Thin Swift wrapper over the embedded llama.cpp C API (M6).
 ///
 /// All opaque llama.cpp handles live inside this actor: `llama_context`
 /// is not thread-safe, so the actor's serialized executor is the
 /// synchronization. `OpaquePointer`s never escape actor isolation.
-/// `llama_backend_init()` is process-global — it runs once and is never
-/// freed for the resident model.
+/// `llama_backend_init()` is process-global — it runs once.
+///
+/// `llama_decode` blocks the calling thread (~50–200 ms). It runs on the
+/// actor's executor directly (same as upstream's LibLlama.swift);
+/// inference is strictly serial, one request at a time. This is fine for
+/// a personal writing tool; revisit if concurrent inference is ever needed.
 public actor LlamaCore {
+    // Opaque llama.cpp handles. Not Sendable — they never leave the actor.
+    private var model: OpaquePointer?    // llama_model *
+    private var context: OpaquePointer?  // llama_context *
+    private var vocab: OpaquePointer?    // llama_vocab * (borrowed from the model)
     private var backendReady = false
+    private var nPast: Int32 = 0
+
+    public enum LoadState: Sendable {
+        case idle
+        case loading
+        case ready
+        case failed(String)
+    }
+    public private(set) var loadState: LoadState = .idle
 
     public init() {}
+
+    // MARK: - Backend
 
     /// Process-global init. Idempotent; safe to call repeatedly.
     public func ensureBackend() {
@@ -21,9 +57,203 @@ public actor LlamaCore {
         }
     }
 
-    /// e.g. "AVX2=1 | F16C=1 | ..." — proves the C API is reachable.
     public func systemInfo() -> String {
         ensureBackend()
         return String(cString: llama_print_system_info())
+    }
+
+    // MARK: - Model discovery
+
+    /// Best local GGUF, if any. Mirrors the app's discovery ranking:
+    /// prefers E4B over E2B, Q4 quants over Q8, skips projector (mmproj)
+    /// and draft (mtp) files.
+    public static func discoverGGUF() -> URL? {
+        let hub = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".cache/huggingface/hub")
+        guard let repos = try? FileManager.default.contentsOfDirectory(at: hub, includingPropertiesForKeys: nil) else {
+            return nil
+        }
+        var candidates: [URL] = []
+        for repo in repos where repo.lastPathComponent.lowercased().contains("gemma-4") {
+            let snapshots = repo.appendingPathComponent("snapshots")
+            guard let revs = try? FileManager.default.contentsOfDirectory(at: snapshots, includingPropertiesForKeys: nil) else { continue }
+            for rev in revs {
+                guard let files = try? FileManager.default.contentsOfDirectory(at: rev, includingPropertiesForKeys: nil) else { continue }
+                for file in files where file.pathExtension.lowercased() == "gguf" {
+                    let name = file.lastPathComponent.lowercased()
+                    if name.hasPrefix("mmproj") || name.hasPrefix("mtp") { continue }
+                    candidates.append(file)
+                }
+            }
+        }
+        func score(_ url: URL) -> Int {
+            let name = url.lastPathComponent.lowercased()
+            var s = 0
+            if name.contains("e4b") { s += 100 }
+            if name.contains("q4") { s += 40 } else if name.contains("q8") { s += 10 }
+            if name.contains("e2b") { s += 20 }
+            return s
+        }
+        return candidates.sorted { score($0) > score($1) }.first
+    }
+
+    // MARK: - Loading
+
+    /// Box for the C progress callback. The continuation is thread-safe;
+    /// the callback fires on the loader thread during the blocking load.
+    private final class ProgressSink: @unchecked Sendable {
+        let continuation: AsyncStream<Double>.Continuation
+        init(_ c: AsyncStream<Double>.Continuation) { continuation = c }
+    }
+
+    private struct LoadedHandles: @unchecked Sendable {
+        var model: OpaquePointer
+        var context: OpaquePointer
+        var vocab: OpaquePointer
+    }
+
+    /// Load a GGUF. Returns immediately with a progress stream (0.0–1.0);
+    /// the blocking load runs on a background thread. Failures surface
+    /// via `loadState` (`.failed`).
+    public func loadModel(at url: URL) -> AsyncStream<Double> {
+        let (stream, continuation) = AsyncStream<Double>.makeStream()
+        loadState = .loading
+        let sink = Unmanaged.passRetained(ProgressSink(continuation))
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let result = Self.blockingLoad(url: url, sink: sink.takeRetainedValue())
+            await self?.finishLoad(result)
+        }
+        return stream
+    }
+
+    /// Runs off-actor. Never touches actor state.
+    private static func blockingLoad(url: URL, sink: ProgressSink) -> Result<LoadedHandles, String> {
+        llama_backend_init()
+
+        var mparams = llama_model_default_params()
+        mparams.n_gpu_layers = -1 // all layers to Metal (critical for the <1s bar)
+        // Progress callback: non-capturing closure -> C function pointer.
+        // The sink outlives the load by construction (released after return).
+        mparams.progress_callback = { progress, userData in
+            if let userData {
+                Unmanaged<ProgressSink>.fromOpaque(userData).takeUnretainedValue()
+                    .continuation.yield(Double(progress))
+            }
+            return true
+        }
+        mparams.progress_callback_user_data = Unmanaged.passUnretained(sink).toOpaque()
+
+        guard let model = llama_model_load_from_file(url.path, mparams) else {
+            return .failure("llama_model_load_from_file returned NULL")
+        }
+        guard let vocab = llama_model_get_vocab(model) else {
+            llama_model_free(model)
+            return .failure("model has no vocabulary")
+        }
+        var cparams = llama_context_default_params()
+        cparams.n_ctx = 8192
+        guard let context = llama_init_from_model(model, cparams) else {
+            llama_model_free(model)
+            return .failure("llama_init_from_model returned NULL")
+        }
+        return .success(LoadedHandles(model: model, context: context, vocab: vocab))
+    }
+
+    private func finishLoad(_ result: Result<LoadedHandles, String>) {
+        close() // drop any previous model; resets state to .idle
+        switch result {
+        case .success(let h):
+            model = h.model
+            context = h.context
+            vocab = h.vocab
+            nPast = 0
+            loadState = .ready
+        case .failure(let why):
+            loadState = .failed(why)
+        }
+    }
+
+    /// Free model + context. The engine is process-lifetime; call this
+    /// for explicit teardown (e.g. switching models).
+    public func close() {
+        if let context { llama_free(context) }
+        if let model { llama_model_free(model) }
+        self.context = nil
+        self.model = nil
+        self.vocab = nil
+        nPast = 0
+        loadState = .idle
+    }
+
+    // MARK: - Inference
+
+    private func tokenize(_ text: String, vocab: OpaquePointer) throws -> [llama_token] {
+        // Worst case: ~1 token per byte; +16 headroom for BOS etc.
+        let nMax = Int32(text.utf8.count + 16)
+        var tokens = [llama_token](repeating: 0, count: Int(nMax))
+        let n = text.withCString { cstr in
+            llama_tokenize(vocab, cstr, Int32(text.utf8.count), &tokens, nMax, true, true)
+        }
+        guard n >= 0 else { throw LlamaError.tokenizeFailed }
+        return Array(tokens.prefix(Int(n)))
+    }
+
+    private func decode(tokens: [llama_token], context: OpaquePointer) throws {
+        var batch = llama_batch_init(Int32(tokens.count), 0, 1)
+        defer { llama_batch_free(batch) }
+        for (i, t) in tokens.enumerated() {
+            batch.token[i] = t
+            batch.pos[i] = nPast + Int32(i)
+            batch.n_seq_id[i] = 1
+            batch.seq_id[i]![0] = 0
+            batch.logits[i] = (i == tokens.count - 1) ? 1 : 0
+        }
+        guard llama_decode(context, batch) == 0 else { throw LlamaError.decodeFailed }
+        nPast += Int32(tokens.count)
+    }
+
+    private func pieceBytes(token: llama_token, vocab: OpaquePointer, into out: inout [UInt8]) {
+        // 32 bytes covers any single piece; bytes accumulate and decode
+        // once at the end, so split UTF-8 sequences are never an issue.
+        var buf = [CChar](repeating: 0, count: 32)
+        let n = buf.withUnsafeMutableBufferPointer { b in
+            llama_token_to_piece(vocab, token, b.baseAddress, 32, 0, false)
+        }
+        if n > 0 {
+            out.append(contentsOf: buf.prefix(Int(n)).map { UInt8(bitPattern: $0) })
+        }
+    }
+
+    /// Greedy single-turn completion. `prompt` is used as-is (chat
+    /// template formatting lands in phase 3); returns the generated text
+    /// only, up to `maxTokens` tokens. Fresh KV cache per call.
+    public func complete(prompt: String, maxTokens: Int) async throws -> String {
+        guard let model, let context, let vocab else { throw LlamaError.notLoaded }
+        _ = model // (kept alive by context)
+
+        // Fresh conversation: clear KV cache.
+        llama_memory_clear(llama_get_memory(context))
+        nPast = 0
+
+        // Greedy sampler chain: temp(0.0) -> dist. The chain owns its samplers.
+        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        defer { llama_sampler_free(chain) }
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
+
+        let promptTokens = try tokenize(prompt, vocab: vocab)
+        guard !promptTokens.isEmpty else { return "" }
+        try decode(tokens: promptTokens, context: context)
+
+        var outBytes: [UInt8] = []
+        var generated = 0
+        while generated < maxTokens {
+            let token = llama_sampler_sample(chain, context, -1)
+            if llama_vocab_is_eog(vocab, token) { break }
+            pieceBytes(token: token, vocab: vocab, into: &outBytes)
+            try decode(tokens: [token], context: context)
+            generated += 1
+        }
+        return String(decoding: outBytes, as: UTF8.self)
     }
 }

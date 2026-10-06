@@ -15,6 +15,7 @@ let package = Package(
         // Scripts/build-llama-xcframework.sh — run it before swift build.
         .binaryTarget(name: "llama", path: "Frameworks/llama.xcframework"),
         .target(name: "LlamaCore", dependencies: ["llama"]),
+        .executableTarget(name: "LlamaSmoke", dependencies: ["LlamaCore"]),
         .executableTarget(
             name: "Polisher",
             dependencies: ["PolisherCore", "LlamaCore"]
