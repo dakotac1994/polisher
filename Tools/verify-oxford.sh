@@ -13,23 +13,45 @@ echo "=== 1. pull + build ==="
 git fetch origin && git reset --hard origin/main
 swift build -c release && ./Scripts/bundle.sh
 
-echo "=== 2. relaunch Polisher ==="
+echo "=== 2. clear the stale Accessibility TCC entry (ad-hoc signature changes every build) ==="
 pkill -x Polisher 2>/dev/null || true
 sleep 1
+tccutil reset Accessibility com.aaroncross.polisher 2>/dev/null || true
+
+echo "=== 3. launch Polisher ==="
 open build/Polisher.app
 sleep 2
 
 echo
 echo "=== MANUAL STEP ==="
-echo "Re-grant Accessibility: System Settings → Privacy & Security →"
+echo "Grant Accessibility: System Settings → Privacy & Security →"
 echo "Accessibility → + → select build/Polisher.app → Open → toggle ON."
-echo "(Skip if you did not rebuild the binary since the last grant.)"
+echo "(The stale entry was cleared above, so this adds the fresh binary.)"
 read -r -p "Press Enter when done… "
 
-echo "=== 3. set per-app instruction ==="
+LOG=~/Library/Logs/Polisher/probe.log
+BEFORE=$(wc -l < "$LOG" 2>/dev/null || echo 0)
+
+echo "=== 4. relaunch so everything initializes WITH Accessibility granted ==="
+pkill -x Polisher 2>/dev/null || true
+sleep 1
+open build/Polisher.app
+sleep 3
+
+echo "=== 5. verify the grant took (fail fast instead of a doomed test) ==="
+if tail -n +"$((BEFORE + 1))" "$LOG" 2>/dev/null | grep -a "Accessibility trusted:" | tail -1 | grep -q "trusted: false"; then
+  echo "ABORT: Polisher is not Accessibility-trusted."
+  echo "The grant didn't take — likely the + step picked the wrong binary"
+  echo "or the toggle is OFF. Redo the MANUAL STEP above, then re-run this script."
+  defaults delete com.aaroncross.polisher perAppInstructions 2>/dev/null || true
+  exit 1
+fi
+echo "Accessibility trusted ✓"
+
+echo "=== 6. set per-app instruction ==="
 defaults write com.aaroncross.polisher perAppInstructions -dict-add com.apple.TextEdit "Always use Oxford commas."
 
-echo "=== 4. Oxford test in TextEdit (takes ~15s) ==="
+echo "=== 7. Oxford test in TextEdit (takes ~15s) ==="
 SENTENCE="I bought apples, bananas and cherries."
 EXPECTED="I bought apples, bananas, and cherries."
 RESULT=$(osascript \
@@ -57,6 +79,6 @@ else
   STATUS=1
 fi
 
-echo "=== 5. cleanup test instruction ==="
+echo "=== 8. cleanup test instruction ==="
 defaults delete com.aaroncross.polisher perAppInstructions 2>/dev/null || true
 exit "$STATUS"
