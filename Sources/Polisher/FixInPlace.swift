@@ -61,11 +61,35 @@ final class FixInPlaceController {
         Task { [weak self] in
             guard let self else { return }
 
-            // M6: the embedded engine loads its GGUF in-process on first
-            // use — no server to start. Failures surface as engine
-            // errors below. The legacy .http + :8080 path keeps its own
-            // server management via Settings.
+            // Make sure the local Gemma server is up when we're pointed
+            // at the default :8080 endpoint (zero-download discovery).
             let engine = makeWritingEngine()
+            if settings.engineKind == .http,
+               settings.httpBaseURL.contains("localhost:8080") {
+                await MainActor.run { self.hud.show("Polisher: starting local Gemma…") }
+                switch await LocalGemmaServer.ensureRunning() {
+                case .noModelFound:
+                    await MainActor.run {
+                        self.hud.show("No local Gemma found — start Ollama/llama-server or check Settings", seconds: 4)
+                        self.running = false
+                    }
+                    return
+                case .noLlamaServer:
+                    await MainActor.run {
+                        self.hud.show("llama-server not installed (brew install llama.cpp)", seconds: 4)
+                        self.running = false
+                    }
+                    return
+                case .failed(let message):
+                    await MainActor.run {
+                        self.hud.show("Local model failed to start: \(message)", seconds: 4)
+                        self.running = false
+                    }
+                    return
+                case .alreadyRunning, .started:
+                    await MainActor.run { self.hud.show("Polisher: checking…") }
+                }
+            }
 
             do {
                 // Check paragraph by paragraph (small-model context budget),

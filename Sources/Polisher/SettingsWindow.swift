@@ -1,5 +1,4 @@
 import AppKit
-import PolisherCore
 
 /// Minimal settings window: engine choice, local-server URL/model,
 /// custom instruction. Saved to UserDefaults via PolisherSettings.
@@ -135,7 +134,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
         let save = NSButton(title: "Save", target: self, action: #selector(saveTapped))
         save.bezelStyle = .rounded
-        let note = NSTextField(labelWithString: "Embedded (default): Gemma 4 GGUF runs in-process, no server. Server engines: llama-server (8080/v1), Ollama (localhost:11434/v1), LM Studio (1234/v1). Apple FM needs macOS 26. \(LlamaEngine.discoveredDescription).")
+        let note = NSTextField(labelWithString: "Server engines: llama-server (8080/v1), Ollama (localhost:11434/v1), LM Studio (1234/v1). Apple FM needs macOS 26. \(LocalGemmaServer.discoveredDescription) — if a Gemma 4 GGUF is cached, ⌘⇧F starts llama-server automatically.")
         note.font = NSFont.systemFont(ofSize: 10)
         note.textColor = .secondaryLabelColor
         note.lineBreakMode = .byWordWrapping

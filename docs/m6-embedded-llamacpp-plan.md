@@ -7,9 +7,13 @@ architecture).
 
 ## Decision: XCFramework, not SwiftPM source compilation
 
-- Pin llama.cpp as a git submodule at a known SHA: `External/llama.cpp`.
-  (llama.cpp's C API churns — `llama_chat_apply_template` was removed
-  from `llama.h` on master in 2026 — so the SHA must never float.)
+- Clone ggml-org/llama.cpp at a **pinned build tag** (shallow, `--depth 1`)
+  into `External/llama.cpp` via `Scripts/build-llama-xcframework.sh`.
+  (A git submodule was considered; a script-clone keeps the push flow
+  simple and is equally reproducible — the tag is pinned in the script
+  and never floats. llama.cpp's C API churns —
+  `llama_chat_apply_template` was removed from `llama.h` on master in
+  2026 — so the pin must never float.)
 - Build with upstream's `build-xcframework.sh macos`, wrapped by our own
   `Scripts/build-llama-xcframework.sh` exporting `COMMON_CMAKE_ARGS`
   overrides. Output: `Frameworks/llama.xcframework` (gitignored, built
@@ -142,8 +146,8 @@ Implements the existing `WritingEngine` protocol — `status()`,
 
 | Risk | Mitigation |
 |---|---|
-| llama.cpp API churn breaks the build | Pinned SHA; never float |
+| llama.cpp API churn breaks the build | Pinned tag; never float |
 | C++ exception across Swift boundary | Catch in C++ shim (pastura #366) |
 | First-launch model load latency | Background load + progress UI; completions queue behind it |
 | Metal shader compile stall on first inference | One-time, ms-scale; pre-warm like today |
-| Submodule weight in the repo | Shallow submodule (`--depth 1`) at the pinned SHA |
+| Submodule weight in the repo | No submodule — script-clone at pinned tag, both dirs gitignored |

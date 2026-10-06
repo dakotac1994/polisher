@@ -64,18 +64,13 @@ final class InlineSuggestionController: NSObject {
         logger.log("Inline suggestions \(on ? "ENABLED" : "disabled")")
 
         if on {
-            // Warm up the embedded model (M6: in-process, no server).
-            if PolisherSettings.shared.engineKind == .local {
+            // Warm up the local Gemma server like ⌘⇧F does.
+            let settings = PolisherSettings.shared
+            if settings.engineKind == .http, settings.httpBaseURL.contains("localhost:8080") {
                 Task {
-                    do {
-                        let path = try await LlamaEngine.shared.ensureLoaded()
-                        DispatchQueue.main.async { [weak self] in
-                            self?.logger.log("Inline: pre-warmed embedded model (\(path))")
-                        }
-                    } catch {
-                        DispatchQueue.main.async { [weak self] in
-                            self?.logger.log("Inline: embedded model not loaded: \(error.localizedDescription)")
-                        }
+                    let result = await LocalGemmaServer.ensureRunning()
+                    DispatchQueue.main.async { [weak self] in
+                        self?.logger.log("Inline: local Gemma \(result)")
                     }
                 }
             }

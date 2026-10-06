@@ -3,8 +3,7 @@ build/
 *.app
 .DS_Store
 xcuserdata/
-# M6: llama.cpp prebuilt XCFramework (rebuilt per-machine via
-# Tools/build-xcframework.sh; sources + build tree are large).
-Vendor/
-# M6: llama.h + ggml headers copied from Vendor/ by build-xcframework.sh.
-Sources/LlamaBridge/private/
+# M6: llama.cpp sources (cloned at a pinned tag by Scripts/build-llama-xcframework.sh)
+External/
+# M6: prebuilt llama.cpp XCFramework (built once via Scripts/build-llama-xcframework.sh)
+Frameworks/
