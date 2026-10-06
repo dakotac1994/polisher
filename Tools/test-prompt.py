@@ -71,6 +71,7 @@ def chat(system: str, user: str) -> str:
     return body["choices"][0]["message"]["content"]
 
 
+results = {}
 for name, system in VARIANTS.items():
     print(f"{'='*20} variant {name} {'='*20}")
     try:
@@ -78,6 +79,14 @@ for name, system in VARIANTS.items():
         print(f"[chars: {len(content)}]")
         print(content)
         print(f"[end {name}, chars: {len(content)}]")
+        results[name] = content
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: {e}")
+        results[name] = f"ERROR: {e}"
     print()
+
+print("=" * 24, "COPY-PASTE SUMMARY (send this block to Spark)", "=" * 24)
+for name, content in results.items():
+    preview = content[:400].replace("\n", "\\n")
+    print(f"{name}: {len(content)} chars :: {preview}")
+print("=" * 90)
