@@ -60,6 +60,10 @@ struct LlamaSmoke {
         }
 
         do {
+            if args.contains("--bench") {
+                try await core.bench()
+                return
+            }
             let c0 = Date()
             let out = try await core.complete(prompt: prompt, maxTokens: maxTokens)
             let ms = Date().timeIntervalSince(c0) * 1000

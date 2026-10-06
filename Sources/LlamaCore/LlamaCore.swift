@@ -274,4 +274,51 @@ public actor LlamaCore {
         }
         return String(decoding: outBytes, as: UTF8.self)
     }
+
+    /// Micro-benchmark: isolates batch decode vs single-token decode vs
+    /// sampler cost. Prints to stderr. Used to chase the 1.9 tok/s mystery.
+    public func bench() async throws {
+        guard let context, let vocab else { throw LlamaError.notLoaded }
+
+        let toks = try tokenize("The quick brown fox jumps over the lazy dog", vocab: vocab)
+        let ten = Array(toks.prefix(10))
+        guard ten.count == 10 else { throw LlamaError.tokenizeFailed }
+
+        // 1. Batched decode: 10 tokens, 3 reps (fresh KV each rep).
+        var tBatch: Double = 0
+        for _ in 0..<3 {
+            llama_memory_clear(llama_get_memory(context), true)
+            nPast = 0
+            let t0 = Date()
+            try decode(tokens: ten, context: context)
+            tBatch += Date().timeIntervalSince(t0) * 1000
+        }
+
+        // 2. Single-token decodes: 20 reps (fresh KV each rep, no sampler).
+        var tSingle: Double = 0
+        for _ in 0..<20 {
+            llama_memory_clear(llama_get_memory(context), true)
+            nPast = 0
+            let t0 = Date()
+            try decode(tokens: [ten[0]], context: context)
+            tSingle += Date().timeIntervalSince(t0) * 1000
+        }
+
+        // 3. Sampler only: decode once for logits, then 20 samples (no decode).
+        llama_memory_clear(llama_get_memory(context), true)
+        nPast = 0
+        try decode(tokens: ten, context: context)
+        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        defer { llama_sampler_free(chain) }
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
+        let tS0 = Date()
+        for _ in 0..<20 {
+            _ = llama_sampler_sample(chain, context, -1)
+        }
+        let tSample = Date().timeIntervalSince(tS0) * 1000
+
+        fputs(String(format: "[bench] batch10=%.1fms/call single1=%.1fms/call sampler=%.1fms/call\n",
+                     tBatch / 3, tSingle / 20, tSample / 20), stderr)
+    }
 }
