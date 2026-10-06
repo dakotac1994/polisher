@@ -40,6 +40,19 @@ final class AutocompleteController: NSObject {
         probe.addFocusDidChangeHandler { [weak self] in self?.hideGhost(reason: "focus changed") }
         probe.addGeometryDidChangeHandler { [weak self] in self?.hideGhost(reason: "window geometry changed") }
         startEventTap()
+        // Pre-warm the model server so the first completion isn't cold:
+        // otherwise the first Tab lands before the ghost appears and goes
+        // through as a literal tab (seen 2026-10-06).
+        if enabled,
+           settings.engineKind == .http,
+           settings.httpBaseURL.contains("localhost:8080") {
+            Task { [weak self] in
+                let result = await LocalGemmaServer.ensureRunning()
+                await MainActor.run { [weak self] in
+                    self?.logger.log("Autocomplete: pre-warmed local Gemma (\(result))")
+                }
+            }
+        }
     }
 
     // MARK: - Trigger

@@ -54,7 +54,19 @@ if tail -n +"$((BEFORE + 1))" "$LOG" 2>/dev/null | grep -a "Accessibility truste
 fi
 echo "Accessibility trusted ✓"
 
-echo "=== 7. autocomplete test in TextEdit (takes ~10s) ==="
+echo "=== 7. wait for the model server (cold start can take a while) ==="
+for i in $(seq 1 60); do
+  if curl -sf -o /dev/null http://localhost:8080/v1/models 2>/dev/null; then
+    echo "model server up ✓"
+    break
+  fi
+  if [ "$i" -eq 60 ]; then
+    echo "WARNING: model server not responding; completions may fail."
+  fi
+  sleep 2
+done
+
+echo "=== 8. autocomplete test in TextEdit (takes ~10s) ==="
 # Engine runs at temperature 0: this prefix deterministically
 # completes to "dog." (measured by Tools/measure-complete.py).
 FRAGMENT="The quick brown fox jumps over the lazy"
@@ -85,6 +97,6 @@ fi
 echo "--- Autocomplete log lines (last 14) ---"
 grep -a "Autocomplete" ~/Library/Logs/Polisher/probe.log 2>/dev/null | tail -14 || echo "(log not found)"
 
-echo "=== 8. cleanup ==="
+echo "=== 9. cleanup ==="
 defaults write com.aaroncross.polisher autocompleteEnabled -bool false
 exit "$STATUS"
