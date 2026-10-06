@@ -74,7 +74,10 @@ def chat(system: str, user: str) -> str:
 for name, system in VARIANTS.items():
     print(f"{'='*20} variant {name} {'='*20}")
     try:
-        print(chat(system, TEXT))
+        content = chat(system, TEXT)
+        print(f"[chars: {len(content)}]")
+        print(content)
+        print(f"[end {name}, chars: {len(content)}]")
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: {e}")
     print()
