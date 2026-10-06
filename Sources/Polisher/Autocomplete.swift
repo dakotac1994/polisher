@@ -98,6 +98,7 @@ final class AutocompleteController: NSObject {
                 await MainActor.run { self.logger.log("Autocomplete: local Gemma \(result)") }
             }
 
+            await MainActor.run { self.logger.log("Autocomplete: completing at caret \(caret), prefix \(prefix.count) chars") }
             let engine = makeWritingEngine()
             let completion: String
             do {
@@ -106,7 +107,14 @@ final class AutocompleteController: NSObject {
                 await MainActor.run { self.logger.log("Autocomplete: engine error: \(error.localizedDescription)") }
                 return
             }
-            guard !completion.isEmpty, generation == self.checkGeneration else { return }
+            if completion.isEmpty {
+                await MainActor.run { self.logger.log("Autocomplete: empty completion (gen \(generation)), no ghost") }
+                return
+            }
+            guard generation == self.checkGeneration else {
+                await MainActor.run { self.logger.log("Autocomplete: dropped stale generation \(generation) (now \(self.checkGeneration))") }
+                return
+            }
             await MainActor.run {
                 self.showGhost(completion, baseline: context.value, caret: caret, context: context)
             }
