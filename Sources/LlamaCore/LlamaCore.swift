@@ -115,7 +115,7 @@ public actor LlamaCore {
         var context: OpaquePointer
         var vocab: OpaquePointer
         /// Runtime chat-template drift check (phase 3): the model's own
-        /// template must contain Gemma's `start_of_turn` marker, matching
+        /// template must contain Gemma 4's `<|turn>` marker, matching
         /// the hardcoded format in `LlamaChat.formatChat`.
         var templateOK: Bool
     }
@@ -176,10 +176,11 @@ public actor LlamaCore {
             return .failure(.loadFailed("llama_init_from_model returned NULL"))
         }
         // Phase 3 drift check: the GGUF's own chat template must contain
-        // Gemma's turn markers. A null template also counts as drift.
+        // Gemma 4's `<|turn>` marker, matching `LlamaChat.formatChat`.
+        // A null template also counts as drift.
         let templateOK: Bool = {
             guard let cstr = llama_model_chat_template(model, nil) else { return false }
-            return String(cString: cstr).contains("start_of_turn")
+            return String(cString: cstr).contains("<|turn>")
         }()
         return .success(LoadedHandles(model: model, context: context, vocab: vocab, templateOK: templateOK))
     }
