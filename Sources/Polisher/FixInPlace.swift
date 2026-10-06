@@ -161,6 +161,7 @@ final class FixInPlaceController {
                     self.running = false
                 }
             } catch {
+                self.logger.log("FixInPlace: check failed: \(error)")
                 await MainActor.run {
                     self.hud.show("Check failed: \(error.localizedDescription)", seconds: 4)
                     self.running = false

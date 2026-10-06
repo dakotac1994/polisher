@@ -158,7 +158,7 @@ struct HTTPWritingEngine: WritingEngine {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 60
+        request.timeoutInterval = 120
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model, "temperature": 0,
             // Cap output + disable reasoning modes (see PolisherEval):
