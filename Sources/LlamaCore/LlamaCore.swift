@@ -127,7 +127,7 @@ public actor LlamaCore {
     }
 
     /// Runs off-actor. Never touches actor state.
-    private static func blockingLoad(url: URL, sink: ProgressSink) -> Result<LoadedHandles, String> {
+    private static func blockingLoad(url: URL, sink: ProgressSink) -> Result<LoadedHandles, LlamaError> {
         llama_backend_init()
 
         var mparams = llama_model_default_params()
@@ -144,22 +144,22 @@ public actor LlamaCore {
         mparams.progress_callback_user_data = Unmanaged.passUnretained(sink).toOpaque()
 
         guard let model = llama_model_load_from_file(url.path, mparams) else {
-            return .failure("llama_model_load_from_file returned NULL")
+            return .failure(.loadFailed("llama_model_load_from_file returned NULL"))
         }
         guard let vocab = llama_model_get_vocab(model) else {
             llama_model_free(model)
-            return .failure("model has no vocabulary")
+            return .failure(.loadFailed("model has no vocabulary"))
         }
         var cparams = llama_context_default_params()
         cparams.n_ctx = 8192
         guard let context = llama_init_from_model(model, cparams) else {
             llama_model_free(model)
-            return .failure("llama_init_from_model returned NULL")
+            return .failure(.loadFailed("llama_init_from_model returned NULL"))
         }
         return .success(LoadedHandles(model: model, context: context, vocab: vocab))
     }
 
-    private func finishLoad(_ result: Result<LoadedHandles, String>) {
+    private func finishLoad(_ result: Result<LoadedHandles, LlamaError>) {
         close() // drop any previous model; resets state to .idle
         switch result {
         case .success(let h):
@@ -169,7 +169,7 @@ public actor LlamaCore {
             nPast = 0
             loadState = .ready
         case .failure(let why):
-            loadState = .failed(why)
+            loadState = .failed(why.localizedDescription)
         }
     }
 
@@ -231,8 +231,8 @@ public actor LlamaCore {
         guard let model, let context, let vocab else { throw LlamaError.notLoaded }
         _ = model // (kept alive by context)
 
-        // Fresh conversation: clear KV cache.
-        llama_memory_clear(llama_get_memory(context))
+        // Fresh conversation: clear KV cache (data:true clears data buffers too).
+        llama_memory_clear(llama_get_memory(context), true)
         nPast = 0
 
         // Greedy sampler chain: temp(0.0) -> dist. The chain owns its samplers.
