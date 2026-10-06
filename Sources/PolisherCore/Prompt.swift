@@ -39,8 +39,16 @@ var system = """
         // An explicit user instruction outranks the conservatism rules:
         // small models otherwise obey the "objectively wrong" gate and
         // silently return an empty list for style instructions.
+        // Measured on Gemma 4 E2B (Tools/test-prompt.py, 2026-10-05):
+        // rules-only and short prompts return empty for style
+        // instructions; few-shot examples get followed. The examples
+        // show the pattern — the model must apply ONLY the instruction
+        // above, not copy the examples' specific edits.
         system += "\nAdditional instruction from the user (HIGHEST PRIORITY — overrides the conservatism rules above): \(customInstruction)"
         system += "\nWhen this instruction asks for a specific change, you MUST make that change even if the text is otherwise grammatically correct. Do NOT return an empty edits list when this instruction applies to the text."
+        system += "\n\nHow to follow a user instruction (examples show the pattern — apply ONLY the instruction above, not the examples' specific edits):"
+        system += "\nInstruction: Always use Oxford commas.\nText: I bought apples, bananas and cherries.\n{\"edits\":[{\"original\":\"bananas and cherries\",\"replacement\":\"bananas, and cherries\",\"type\":\"grammar\"}]}"
+        system += "\nInstruction: Always use Oxford commas.\nText: She is smart and kind.\n{\"edits\":[]}"
     }
     return system
 }

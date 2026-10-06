@@ -246,4 +246,14 @@ final class PolisherCoreTests: XCTestCase {
         // Base prompt still intact underneath.
         XCTAssertTrue(prompt.contains("subject-verb agreement"))
     }
+
+    func testPromptBuilderInstructionAddsFewShotExamples() {
+        // Few-shot examples are what make small models follow user
+        // instructions (measured on Gemma 4 E2B); they must be present
+        // iff an instruction is given, so the eval baseline is untouched.
+        let withInstruction = buildGrammarSystemPrompt(dictionary: [], customInstruction: "Always use Oxford commas.")
+        XCTAssertTrue(withInstruction.contains("bananas, and cherries"))
+        XCTAssertTrue(withInstruction.contains("{\"edits\":[]}"))
+        XCTAssertFalse(grammarSystemPrompt.contains("bananas, and cherries"))
+    }
 }
