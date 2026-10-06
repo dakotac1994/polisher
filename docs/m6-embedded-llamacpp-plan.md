@@ -5,27 +5,33 @@
 no cold-start races (the M5 Tab race was a symptom of the subprocess
 architecture).
 
-## Decision: XCFramework, not SwiftPM source compilation
+## Decision: download the prebuilt XCFramework (no Xcode needed)
 
-- Clone ggml-org/llama.cpp at a **pinned build tag** (shallow, `--depth 1`)
-  into `External/llama.cpp` via `Scripts/build-llama-xcframework.sh`.
-  (A git submodule was considered; a script-clone keeps the push flow
-  simple and is equally reproducible — the tag is pinned in the script
-  and never floats. llama.cpp's C API churns —
-  `llama_chat_apply_template` was removed from `llama.h` on master in
-  2026 — so the pin must never float.)
-- Build with upstream's `build-xcframework.sh macos`, wrapped by our own
-  `Scripts/build-llama-xcframework.sh` exporting `COMMON_CMAKE_ARGS`
-  overrides. Output: `Frameworks/llama.xcframework` (gitignored, built
-  once, ~1–3 min on M3 Pro).
-- Consume via SwiftPM `.binaryTarget`. The framework's generated
-  `module.modulemap` already exposes `llama.h` — Swift just does
-  `import llama`. Hand-compiling sources in a SwiftPM C target was
-  evaluated and rejected (per-file compiler defines per backend dir
-  don't fit SwiftPM's single `cSettings` block).
-- Compile `common/` (chat templates, Jinja via minja) into the framework
-  too — chat-template *rendering* moved out of `llama.h` into `common/`,
-  and we need Jinja parity with today's `--jinja` server flag.
+- **Default path:** download upstream's prebuilt `llama-<tag>-xcframework.zip`
+  for the pinned tag (`Scripts/build-llama-xcframework.sh`, ~30s, 62MB).
+  No Xcode, no cmake — just curl + unzip. It's built with Metal on and
+  shaders embedded. Verified 2026-10-06: tag `b11445` carries the asset
+  with `llama.h` + Metal backend, macOS arm64 slice included.
+- **Trade-off (verified):** the prebuilt is made with
+  `LLAMA_BUILD_COMMON=OFF`, so it does **not** include `common/`
+  chat-template rendering. Phase 3 therefore formats chat prompts in
+  Swift: hardcode Gemma 4's `<start_of_turn>`/`<end_of_turn>` format,
+  with a **runtime drift check** — at model load, compare
+  `llama_model_chat_template()` against the expected template and fall
+  back to the HTTP engine (with a log line) on mismatch. Graceful
+  degradation for a personal tool; no silent wrongness.
+- **Escape hatch:** `./Scripts/build-llama-xcframework.sh --from-source`
+  clones at the pinned tag and runs upstream's `build-xcframework.sh`
+  macos with `LLAMA_BUILD_COMMON=ON` (full Jinja parity). Needs full
+  Xcode.app (Xcode CMake generator; CLT alone fails) + cmake, ~1–3 min.
+- Either path drops `Frameworks/llama.xcframework` (gitignored),
+  consumed via SwiftPM `.binaryTarget`. SwiftPM never builds llama.cpp
+  itself. Hand-compiling sources in a SwiftPM C target was evaluated
+  and rejected (per-file compiler defines per backend dir don't fit
+  SwiftPM's single `cSettings` block).
+- The tag is pinned in the script and never floats (llama.cpp's C API
+  churns — `llama_chat_apply_template` was removed from `llama.h` on
+  master in 2026).
 
 ### CMake flags
 
@@ -42,8 +48,8 @@ needed (ad-hoc-signed, non-sandboxed; Metal compute needs none).
 
 - Binary: ~6–10 MB added (static link, dead-code stripping; .gguf is
   NOT shipped — still discovered in `~/.cache/huggingface/hub`).
-- Build: one-time ~1–3 min; afterwards the binaryTarget costs nothing
-  incremental.
+- Setup: one-time ~30s download (prebuilt) or ~1–3 min local build;
+  afterwards the binaryTarget costs nothing incremental.
 
 ## Architecture
 
@@ -89,10 +95,13 @@ Sampler-chain API (`llama_sampler_chain_init` →
 
 ### Chat path
 
-`llama_model_chat_template(model, name)` returns the raw template;
-rendering goes through `common_chat_templates_apply()` from the
-compiled `common/` (full Jinja fidelity). System + user messages, same
-as today's HTTP path.
+`llama_model_chat_template(model, name)` returns the raw template string.
+Rendering is done in Swift (phase 3): Gemma 4's
+`<start_of_turn>`/`<end_of_turn>` format, hardcoded, with a runtime
+drift check against the model's own template string at load time —
+mismatch falls back to the HTTP engine with a log line. (Full Jinja via
+`common/` remains available through `--from-source` if ever needed.)
+System + user messages, same as today's HTTP path.
 
 ### LlamaCppWritingEngine
 
@@ -119,7 +128,7 @@ Implements the existing `WritingEngine` protocol — `status()`,
 
 ## Phases
 
-1. **Plumbing:** submodule + `Scripts/build-llama-xcframework.sh` +
+1. **Plumbing:** `Scripts/build-llama-xcframework.sh` (download-first) +
    Package.swift (`.binaryTarget` + `LlamaCore` target). Gate: `import
    llama` compiles, `llama_backend_init()` runs.
 2. **LlamaCore:** model load with progress, tokenize/decode loop,
