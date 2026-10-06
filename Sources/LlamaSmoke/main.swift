@@ -60,6 +60,19 @@ struct LlamaSmoke {
             exit(1)
         }
 
+        // Diagnostic: print the model's raw chat template (runs before
+        // the drift gate, so it works even when the template drifted).
+        if args.contains("--dump-template") {
+            if let t = await core.chatTemplateString() {
+                print("=== raw chat template ===")
+                print(t)
+                print("=== end template ===")
+            } else {
+                print("no chat template in model")
+            }
+            return
+        }
+
         // Phase 3 drift check: the GGUF's own chat template must match the
         // hardcoded Gemma format. Mismatch -> the engine layer falls back
         // to HTTP (never generate with the wrong format).

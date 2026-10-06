@@ -353,6 +353,14 @@ public actor LlamaCore {
         return try generate(chain: chain, context: context, vocab: vocab, maxTokens: maxTokens)
     }
 
+    /// Raw chat template string from the model (nil when the model has
+    /// none). Used by `--dump-template` and the drift check.
+    public func chatTemplateString() -> String? {
+        guard let model else { return nil }
+        guard let cstr = llama_model_chat_template(model, nil) else { return nil }
+        return String(cString: cstr)
+    }
+
     /// Micro-benchmark: isolates batch decode vs single-token decode vs
     /// sampler cost. Prints to stderr. Used to chase the 1.9 tok/s mystery.
     public func bench() async throws {
