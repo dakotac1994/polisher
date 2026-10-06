@@ -16,7 +16,10 @@ echo "=== 1. pull + build ==="
 git fetch origin && git reset --hard origin/main
 swift build -c release && ./Scripts/bundle.sh
 
-echo "=== 2. relaunch Polisher ==="
+echo "=== 2. enable autocomplete (before launch, so the flag is read at startup) ==="
+defaults write com.aaroncross.polisher autocompleteEnabled -bool true
+
+echo "=== 3. launch Polisher ==="
 pkill -x Polisher 2>/dev/null || true
 sleep 1
 open build/Polisher.app
@@ -29,10 +32,13 @@ echo "Accessibility → + → select build/Polisher.app → Open → toggle ON."
 echo "(Skip if you did not rebuild the binary since the last grant.)"
 read -r -p "Press Enter when done… "
 
-echo "=== 3. enable autocomplete ==="
-defaults write com.aaroncross.polisher autocompleteEnabled -bool true
+echo "=== 4. relaunch so everything initializes WITH Accessibility granted ==="
+pkill -x Polisher 2>/dev/null || true
+sleep 1
+open build/Polisher.app
+sleep 2
 
-echo "=== 4. autocomplete test in TextEdit (takes ~10s) ==="
+echo "=== 5. autocomplete test in TextEdit (takes ~10s) ==="
 # Engine runs at temperature 0: this prefix deterministically
 # completes to "dog." (measured by Tools/measure-complete.py).
 FRAGMENT="The quick brown fox jumps over the lazy"

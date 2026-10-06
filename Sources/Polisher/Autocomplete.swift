@@ -60,6 +60,7 @@ final class AutocompleteController: NSObject {
     }
 
     private func requestCompletion(generation: Int) {
+        logger.log("Autocomplete: requesting completion")
         Task { [weak self] in
             guard let self else { return }
             let context = await MainActor.run { self.probe.captureTextContext() }
@@ -183,6 +184,15 @@ final class AutocompleteController: NSObject {
     }
 
     private func ensureTapEnabled() {
+        // The tap is created at launch, but that fails when Accessibility
+        // isn't granted yet. Retry here — by the time a ghost is showing,
+        // the user has had every chance to grant it (possibly followed by
+        // a relaunch, which is the reliable route on macOS).
+        if eventTap == nil {
+            logger.log("Autocomplete: (re)creating event tap")
+            startEventTap()
+            return
+        }
         guard let tap = eventTap else { return }
         if !CGEvent.tapIsEnabled(tap: tap) {
             CGEvent.tapEnable(tap: tap, enable: true)
