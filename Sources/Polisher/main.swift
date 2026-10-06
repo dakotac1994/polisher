@@ -265,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     func applicationWillTerminate(_ notification: Notification) {
-        LocalGemmaServer.stopIfSpawned()
+        // M6: nothing to stop — inference is in-process, no subprocess.
     }
 }
 

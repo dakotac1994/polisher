@@ -40,16 +40,20 @@ final class AutocompleteController: NSObject {
         probe.addFocusDidChangeHandler { [weak self] in self?.hideGhost(reason: "focus changed") }
         probe.addGeometryDidChangeHandler { [weak self] in self?.hideGhost(reason: "window geometry changed") }
         startEventTap()
-        // Pre-warm the model server so the first completion isn't cold:
-        // otherwise the first Tab lands before the ghost appears and goes
-        // through as a literal tab (seen 2026-10-06).
-        if enabled,
-           settings.engineKind == .http,
-           settings.httpBaseURL.contains("localhost:8080") {
+        // Pre-warm the embedded model so the first completion isn't
+        // cold: otherwise the first Tab lands before the ghost appears
+        // and goes through as a literal tab (seen 2026-10-06).
+        if enabled, settings.engineKind == .local {
             Task { [weak self] in
-                let result = await LocalGemmaServer.ensureRunning()
-                await MainActor.run { [weak self] in
-                    self?.logger.log("Autocomplete: pre-warmed local Gemma (\(result))")
+                do {
+                    let path = try await LlamaEngine.shared.ensureLoaded()
+                    await MainActor.run { [weak self] in
+                        self?.logger.log("Autocomplete: pre-warmed embedded model (\(path))")
+                    }
+                } catch {
+                    await MainActor.run { [weak self] in
+                        self?.logger.log("Autocomplete: embedded model not loaded: \(error.localizedDescription)")
+                    }
                 }
             }
         }
@@ -94,13 +98,9 @@ final class AutocompleteController: NSObject {
             let bundleID = await MainActor.run { self.probe.watchedBundleID }
             if let id = bundleID, self.settings.autocompleteDisabledApps.contains(id) { return }
 
-            // Make sure the local model is up (same as FixInPlace/inline):
-            // without this, chat() just fails against a dead port.
-            if self.settings.engineKind == .http,
-               self.settings.httpBaseURL.contains("localhost:8080") {
-                let result = await LocalGemmaServer.ensureRunning()
-                await MainActor.run { self.logger.log("Autocomplete: local Gemma \(result)") }
-            }
+            // M6: embedded model loads lazily inside engine.complete —
+            // no server to start. (Legacy .http + :8080 keeps working
+            // through the HTTP engine without a pre-flight check.)
 
             await MainActor.run { self.logger.log("Autocomplete: completing at caret \(caret), prefix \(prefix.count) chars") }
             let engine = makeWritingEngine()

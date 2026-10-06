@@ -8,15 +8,17 @@ final class PolisherSettings {
     private let defaults = UserDefaults.standard
 
     enum EngineKind: String, CaseIterable {
+        case local = "Embedded local model (Gemma 4)"
         case foundationModels = "Apple Foundation Models"
         case http = "Local server (Ollama / llama.cpp / LM Studio)"
     }
 
     var engineKind: EngineKind {
-        // Default: local server. Apple Intelligence is opt-in per user
-        // (Aaron keeps it disabled), so FM is a Settings choice, not the
-        // out-of-box default. See docs/engine-decision.md.
-        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .http }
+        // Default: embedded (M6). No subprocess, no port — the GGUF loads
+        // in-process via llama.cpp. Apple Intelligence stays opt-in per
+        // user; the HTTP engine remains for Ollama/LM Studio users.
+        // See docs/engine-decision.md.
+        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .local }
         set { defaults.set(newValue.rawValue, forKey: "engineKind") }
     }
     var httpBaseURL: String {
@@ -139,6 +141,8 @@ enum WritingEngineError: Error, LocalizedError {
 
 func makeWritingEngine() -> WritingEngine {
     switch PolisherSettings.shared.engineKind {
+    case .local:
+        return LlamaWritingEngine()
     case .foundationModels:
         return FoundationWritingEngine()
     case .http:
@@ -146,6 +150,62 @@ func makeWritingEngine() -> WritingEngine {
             baseURL: PolisherSettings.shared.httpBaseURL,
             model: PolisherSettings.shared.httpModel
         )
+    }
+}
+
+// MARK: - Embedded llama.cpp engine (M6)
+
+/// In-process inference via the llama.xcframework static lib. Zero
+/// subprocesses, zero ports. Greedy (temp 0) everywhere to match the
+/// server path's determinism. Blocking C decode runs on a detached
+/// task so the caller's executor never stalls.
+struct LlamaWritingEngine: WritingEngine {
+    var displayName: String { "Embedded Gemma 4" }
+
+    func status() async -> String {
+        let engine = LlamaEngine.shared
+        if await engine.isLoaded {
+            let name = await engine.modelPath?.split(separator: "/").last.map(String.init) ?? "?"
+            return "Ready (embedded, \(name))"
+        }
+        if LlamaEngine.discoverGGUF() != nil {
+            return "Ready to load (model cached, loads on first use)"
+        }
+        return "No Gemma 4 GGUF in ~/.cache/huggingface/hub"
+    }
+
+    private func run<T>(_ work: @escaping () async throws -> T) async throws -> T {
+        try await Task.detached(operation: work).value
+    }
+
+    func check(text: String, customInstruction: String) async throws -> [AnchoredEdit] {
+        let system = grammarSystemWithExtras(customInstruction: customInstruction)
+        let raw = try await run { try await LlamaEngine.shared.generate(system: system, user: text) }
+        guard let edits = parseEditsJSON(raw) else {
+            throw WritingEngineError.badResponse("not valid edits JSON")
+        }
+        return edits
+    }
+
+    func rewrite(text: String, instruction: String) async throws -> String {
+        let system = "You rewrite text. \(instruction) Preserve all names, numbers, dates, URLs, code, and Markdown formatting. Return ONLY the rewritten text, no commentary."
+        return try await run { try await LlamaEngine.shared.generate(system: system, user: text) }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func explain(original: String, replacement: String, context: String) async throws -> String {
+        let system = "You explain grammar corrections. In one or two short sentences, say which rule makes the correction right. No preamble, no hedging."
+        let user = "Text: \(context)\nCorrection: \"\(original)\" → \"\(replacement)\"\nWhy is this correction right?"
+        return try await run { try await LlamaEngine.shared.generate(system: system, user: user) }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func complete(prefix: String) async throws -> String {
+        let raw = try await run { try await LlamaEngine.shared.complete(prefix: prefix) }
+        let line = raw.components(separatedBy: .newlines).first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if line.count > 60 { return String(line.prefix(60)) }
+        return line
     }
 }
 

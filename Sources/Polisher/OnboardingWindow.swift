@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import PolisherCore
 
 /// First-run onboarding: Accessibility → local model → try it.
 /// Shown once (until "Get started" is pressed); re-openable from the
@@ -89,7 +90,7 @@ final class OnboardingController: NSObject {
         axStatus.stringValue = trusted
             ? "✓ Accessibility granted."
             : "✗ Not granted yet — Polisher can't read or fix text without it."
-        modelStatus.stringValue = LocalGemmaServer.discoveredDescription
+        modelStatus.stringValue = LlamaEngine.discoveredDescription
     }
 
     @objc private func axButtonTapped() {
@@ -98,12 +99,18 @@ final class OnboardingController: NSObject {
     }
 
     @objc private func modelButtonTapped() {
-        modelStatus.stringValue = "Starting local model…"
+        modelStatus.stringValue = "Loading embedded model…"
         let controller = self
         Task {
-            let result = await LocalGemmaServer.ensureRunning()
-            await MainActor.run {
-                controller.modelStatus.stringValue = "Local model: \(result)"
+            do {
+                let path = try await LlamaEngine.shared.ensureLoaded()
+                await MainActor.run {
+                    controller.modelStatus.stringValue = "Embedded model ready: \((path as NSString).lastPathComponent)"
+                }
+            } catch {
+                await MainActor.run {
+                    controller.modelStatus.stringValue = "Embedded model: \(error.localizedDescription)"
+                }
             }
         }
     }
