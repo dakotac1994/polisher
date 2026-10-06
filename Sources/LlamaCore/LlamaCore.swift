@@ -237,6 +237,10 @@ public actor LlamaCore {
         guard let model, let context, let vocab else { throw LlamaError.notLoaded }
         _ = model // (kept alive by context)
 
+        // LLAMA_TIMING=1 prints a stderr breakdown (prompt vs generation).
+        let timing = ProcessInfo.processInfo.environment["LLAMA_TIMING"] != nil
+        let t0 = Date()
+
         // Fresh conversation: clear KV cache (data:true clears data buffers too).
         llama_memory_clear(llama_get_memory(context), true)
         nPast = 0
@@ -250,6 +254,7 @@ public actor LlamaCore {
         let promptTokens = try tokenize(prompt, vocab: vocab)
         guard !promptTokens.isEmpty else { return "" }
         try decode(tokens: promptTokens, context: context)
+        let tPrompt = Date()
 
         var outBytes: [UInt8] = []
         var generated = 0
@@ -259,6 +264,13 @@ public actor LlamaCore {
             pieceBytes(token: token, vocab: vocab, into: &outBytes)
             try decode(tokens: [token], context: context)
             generated += 1
+        }
+        if timing {
+            let promptMs = tPrompt.timeIntervalSince(t0) * 1000
+            let genMs = Date().timeIntervalSince(tPrompt) * 1000
+            let tps = genMs > 0 ? Double(generated) / (genMs / 1000) : 0
+            fputs(String(format: "[timing] prompt_decode=%.0fms gen_total=%.0fms gen_tokens=%d (%.1f tok/s)\n",
+                         promptMs, genMs, generated, tps), stderr)
         }
         return String(decoding: outBytes, as: UTF8.self)
     }
