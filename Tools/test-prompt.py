@@ -57,7 +57,10 @@ def chat(system: str, user: str) -> str:
     req = urllib.request.Request(
         f"{BASE}/chat/completions",
         data=json.dumps({
-            "model": MODEL, "temperature": 0, "max_tokens": 300,
+            "model": MODEL, "temperature": 0,
+            # Match the app's params exactly: cap output + disable reasoning
+            # modes — thinking models otherwise stall before answering.
+            "max_tokens": 1024, "reasoning_effort": "none",
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
