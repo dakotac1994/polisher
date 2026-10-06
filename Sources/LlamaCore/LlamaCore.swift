@@ -253,7 +253,7 @@ public actor LlamaCore {
     /// Shared token loop: sample → EOG check → decode, until maxTokens.
     /// The caller owns the sampler chain (greedy for `complete`,
     /// grammar-constrained for `checkJSON`).
-    private func generate(chain: OpaquePointer, context: OpaquePointer,
+    private func generate(chain: UnsafeMutablePointer<llama_sampler>, context: OpaquePointer,
                           vocab: OpaquePointer, maxTokens: Int) throws -> String {
         var outBytes: [UInt8] = []
         var generated = 0
@@ -268,7 +268,7 @@ public actor LlamaCore {
     }
 
     /// Greedy sampler chain: temp(0.0) -> dist. The caller frees it.
-    private func makeGreedyChain() -> OpaquePointer {
+    private func makeGreedyChain() -> UnsafeMutablePointer<llama_sampler> {
         let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
         llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
         llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
@@ -278,7 +278,7 @@ public actor LlamaCore {
     /// Grammar-constrained chain for `check()`: the GBNF edits grammar
     /// prunes invalid tokens first, then greedy picks the best valid one.
     /// Throws if the grammar doesn't compile (fail loud, not wrong).
-    private func makeGrammarChain(vocab: OpaquePointer) throws -> OpaquePointer {
+    private func makeGrammarChain(vocab: OpaquePointer) throws -> UnsafeMutablePointer<llama_sampler> {
         let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
         guard let grammar = llama_sampler_init_grammar(vocab, LlamaChat.editsGrammar, "root") else {
             llama_sampler_free(chain)
