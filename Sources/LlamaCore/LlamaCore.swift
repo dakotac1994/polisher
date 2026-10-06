@@ -304,6 +304,17 @@ public actor LlamaCore {
             tSingle += Date().timeIntervalSince(t0) * 1000
         }
 
+        // 2b. Accumulating KV: clear once, then 10 sequential single-token
+        // decodes (no clear between). Prints per-iteration ms to see growth.
+        llama_memory_clear(llama_get_memory(context), true)
+        nPast = 0
+        var accTimes: [String] = []
+        for _ in 0..<10 {
+            let t0 = Date()
+            try decode(tokens: [ten[0]], context: context)
+            accTimes.append(String(format: "%.0f", Date().timeIntervalSince(t0) * 1000))
+        }
+
         // 3. Sampler only: decode once for logits, then 20 samples (no decode).
         llama_memory_clear(llama_get_memory(context), true)
         nPast = 0
@@ -320,5 +331,6 @@ public actor LlamaCore {
 
         fputs(String(format: "[bench] batch10=%.1fms/call single1=%.1fms/call sampler=%.1fms/call\n",
                      tBatch / 3, tSingle / 20, tSample / 20), stderr)
+        fputs("[bench] accum_kv_ms_per_iter: \(accTimes.joined(separator: ","))\n", stderr)
     }
 }
