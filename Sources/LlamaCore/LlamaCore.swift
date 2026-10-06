@@ -241,8 +241,11 @@ public actor LlamaCore {
         let timing = ProcessInfo.processInfo.environment["LLAMA_TIMING"] != nil
         let t0 = Date()
 
-        // Fresh conversation: clear KV cache (data:true clears data buffers too).
-        llama_memory_clear(llama_get_memory(context), true)
+        // Fresh conversation: reset sequence state. Use data=false (metadata
+        // only) — data=true tears down Metal buffers and was implicated in
+        // per-token slowness; stale KV beyond nPast is never read anyway
+        // because attention is causal and nPast restarts at 0.
+        llama_memory_clear(llama_get_memory(context), false)
         nPast = 0
 
         // Greedy sampler chain: temp(0.0) -> dist. The chain owns its samplers.
