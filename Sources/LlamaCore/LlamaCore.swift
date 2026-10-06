@@ -8,6 +8,7 @@ public enum LlamaError: Error, LocalizedError {
     case tokenizeFailed
     case decodeFailed
     case grammarFailed(String)
+    case samplerFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -16,6 +17,7 @@ public enum LlamaError: Error, LocalizedError {
         case .tokenizeFailed: return "Tokenization failed"
         case .decodeFailed: return "Decode failed"
         case .grammarFailed(let why): return "Grammar setup failed: \(why)"
+        case .samplerFailed(let why): return "Sampler setup failed: \(why)"
         }
     }
 }
@@ -268,8 +270,10 @@ public actor LlamaCore {
     }
 
     /// Greedy sampler chain: temp(0.0) -> dist. The caller frees it.
-    private func makeGreedyChain() -> UnsafeMutablePointer<llama_sampler> {
-        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+    private func makeGreedyChain() throws -> UnsafeMutablePointer<llama_sampler> {
+        guard let chain = llama_sampler_chain_init(llama_sampler_chain_default_params()) else {
+            throw LlamaError.samplerFailed("llama_sampler_chain_init returned NULL")
+        }
         llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
         llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
         return chain
@@ -277,9 +281,11 @@ public actor LlamaCore {
 
     /// Grammar-constrained chain for `check()`: the GBNF edits grammar
     /// prunes invalid tokens first, then greedy picks the best valid one.
-    /// Throws if the grammar doesn't compile (fail loud, not wrong).
+    /// Throws if the chain or grammar doesn't construct (fail loud, not wrong).
     private func makeGrammarChain(vocab: OpaquePointer) throws -> UnsafeMutablePointer<llama_sampler> {
-        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        guard let chain = llama_sampler_chain_init(llama_sampler_chain_default_params()) else {
+            throw LlamaError.samplerFailed("llama_sampler_chain_init returned NULL")
+        }
         guard let grammar = llama_sampler_init_grammar(vocab, LlamaChat.editsGrammar, "root") else {
             llama_sampler_free(chain)
             throw LlamaError.grammarFailed("llama_sampler_init_grammar returned NULL")
@@ -308,7 +314,7 @@ public actor LlamaCore {
         llama_memory_clear(llama_get_memory(context), false)
         nPast = 0
 
-        let chain = makeGreedyChain()
+        let chain = try makeGreedyChain()
         defer { llama_sampler_free(chain) }
 
         let promptTokens = try tokenize(prompt, vocab: vocab)
