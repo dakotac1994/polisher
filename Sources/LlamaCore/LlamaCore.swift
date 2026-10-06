@@ -206,6 +206,7 @@ public actor LlamaCore {
     private func decode(tokens: [llama_token], context: OpaquePointer) throws {
         var batch = llama_batch_init(Int32(tokens.count), 0, 1)
         defer { llama_batch_free(batch) }
+        batch.n_tokens = Int32(tokens.count) // init leaves this at 0; decode needs the count
         for (i, t) in tokens.enumerated() {
             batch.token[i] = t
             batch.pos[i] = nPast + Int32(i)
