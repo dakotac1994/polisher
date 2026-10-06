@@ -36,13 +36,11 @@ var system = """
             + words.joined(separator: "; ")
     }
     if !customInstruction.isEmpty {
-        system += "\nAdditional instruction: \(customInstruction)"
-        // An explicit user instruction outranks the conservatism rules
-        // above: if it asks for a specific change (e.g. Oxford commas),
-        // make that change even when the text would otherwise be left
-        // alone. Without this, the "objectively wrong" gate silently
-        // vetoes style instructions.
-        system += "\nThis instruction comes from the user and takes precedence over the style/conservatism rules: follow it even for pure style choices."
+        // An explicit user instruction outranks the conservatism rules:
+        // small models otherwise obey the "objectively wrong" gate and
+        // silently return an empty list for style instructions.
+        system += "\nAdditional instruction from the user (HIGHEST PRIORITY — overrides the conservatism rules above): \(customInstruction)"
+        system += "\nWhen this instruction asks for a specific change, you MUST make that change even if the text is otherwise grammatically correct. Do NOT return an empty edits list when this instruction applies to the text."
     }
     return system
 }
