@@ -60,6 +60,10 @@ final class AutocompleteController: NSObject {
     private func textDidChange() {
         hideGhost(reason: "text changed")
         guard enabled else { return }
+        // Keep the Tab-intercept tap fresh: macOS can disable event taps
+        // behind our back, and a disabled tap means Tab goes through as a
+        // literal tab even with a ghost showing (seen 2026-10-06).
+        ensureTapEnabled()
         debounceWorkItem?.cancel()
         checkGeneration += 1
         let generation = checkGeneration
