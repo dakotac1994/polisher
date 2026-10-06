@@ -13,6 +13,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     private var perAppInstructionField: NSTextField!
     private var perAppList: NSStackView!
     private var statsLabel: NSTextField!
+    private var autocompleteCheck: NSButton!
+    private var autocompleteDisabledField: NSTextField!
     var onSaved: (() -> Void)?
 
     func show() {
@@ -112,6 +114,23 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         statsSection.alignment = .leading
         statsSection.spacing = 8
 
+        autocompleteCheck = NSButton(checkboxWithTitle: "Enable autocomplete (ghost text, Tab to accept)",
+                                     target: nil, action: nil)
+        autocompleteDisabledField = NSTextField()
+        autocompleteDisabledField.placeholderString = "Never in these apps (bundle IDs, comma-separated): com.apple.Terminal, …"
+        let autocompleteNote = NSTextField(labelWithString: "Experimental. Shows a gray continuation as you type in apps with text bounds; Tab accepts, Esc dismisses.")
+        autocompleteNote.font = NSFont.systemFont(ofSize: 10)
+        autocompleteNote.textColor = .secondaryLabelColor
+        let autocompleteSection = NSStackView(views: [
+            sectionTitle("Autocomplete (experimental)"),
+            autocompleteCheck,
+            formRow("Skip apps:", autocompleteDisabledField),
+            autocompleteNote,
+        ])
+        autocompleteSection.orientation = .vertical
+        autocompleteSection.alignment = .leading
+        autocompleteSection.spacing = 8
+
         let save = NSButton(title: "Save", target: self, action: #selector(saveTapped))
         save.bezelStyle = .rounded
         let note = NSTextField(labelWithString: "Server engines: llama-server (8080/v1), Ollama (localhost:11434/v1), LM Studio (1234/v1). Apple FM needs macOS 26. \(LocalGemmaServer.discoveredDescription) — if a Gemma 4 GGUF is cached, ⌘⇧F starts llama-server automatically.")
@@ -123,7 +142,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
-        let stack = NSStackView(views: [engineSection, dictionarySection, perAppSection, statsSection, note, save])
+        let stack = NSStackView(views: [engineSection, dictionarySection, perAppSection, autocompleteSection, statsSection, note, save])
         stack.orientation = .vertical
         stack.spacing = 16
         stack.alignment = .leading
@@ -155,6 +174,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         modelField.stringValue = s.httpModel
         instructionField.stringValue = s.customInstruction
         dictionaryField.stringValue = s.dictionaryWords.joined(separator: ", ")
+        autocompleteCheck.state = s.autocompleteEnabled ? .on : .off
+        autocompleteDisabledField.stringValue = s.autocompleteDisabledApps.joined(separator: ", ")
         refreshPerAppList()
         refreshStats()
     }
@@ -220,6 +241,11 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         s.httpModel = modelField.stringValue
         s.customInstruction = instructionField.stringValue
         s.dictionaryWords = dictionaryField.stringValue
+            .components(separatedBy: CharacterSet(charactersIn: ",;"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        s.autocompleteEnabled = autocompleteCheck.state == .on
+        s.autocompleteDisabledApps = autocompleteDisabledField.stringValue
             .components(separatedBy: CharacterSet(charactersIn: ",;"))
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }

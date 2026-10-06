@@ -27,9 +27,21 @@ final class AXProbeEngine {
     /// instructions). Nil for Polisher itself / unknown.
     private(set) var watchedBundleID: String?
     /// Inline-suggestion hooks (M3). Called on the main queue.
-    var onTextDidChange: (() -> Void)?
-    var onFocusDidChange: (() -> Void)?
-    var onGeometryDidChange: (() -> Void)?
+    /// Multi-observer hooks: inline suggestions and autocomplete both
+    /// subscribe (M5). Add via the add* methods, never assign directly.
+    private var textDidChangeHandlers: [() -> Void] = []
+    private var focusDidChangeHandlers: [() -> Void] = []
+    private var geometryDidChangeHandlers: [() -> Void] = []
+
+    func addTextDidChangeHandler(_ handler: @escaping () -> Void) {
+        textDidChangeHandlers.append(handler)
+    }
+    func addFocusDidChangeHandler(_ handler: @escaping () -> Void) {
+        focusDidChangeHandlers.append(handler)
+    }
+    func addGeometryDidChangeHandler(_ handler: @escaping () -> Void) {
+        geometryDidChangeHandlers.append(handler)
+    }
 
     init(logger: ProbeLogger) {
         self.logger = logger
@@ -93,19 +105,19 @@ final class AXProbeEngine {
     private func handleNotification(_ name: String) {
         switch name {
         case kAXFocusedUIElementChangedNotification:
-            onFocusDidChange?()
+            focusDidChangeHandlers.forEach { $0() }
             scheduleProbe(reason: "focus-changed", delay: 0.15)
         case "AXSelectedTextRangeChanged":
             scheduleProbe(reason: "selection-changed", delay: 0.35)
         case kAXValueChangedNotification:
             valueChangeCount += 1
-            onTextDidChange?()
+            textDidChangeHandlers.forEach { $0() }
             // Typing fires this constantly; only note it. Manual probe reads live text.
             if valueChangeCount % 50 == 1 {
                 logger.log("value-changed x\(valueChangeCount) (typing in watched app)")
             }
         default:
-            onGeometryDidChange?()
+            geometryDidChangeHandlers.forEach { $0() }
             scheduleProbe(reason: name, delay: 0.35)
         }
     }

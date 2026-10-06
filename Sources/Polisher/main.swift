@@ -21,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var editor = FloatingEditorController()
     private lazy var fixer = FixInPlaceController(probe: engine, logger: logger)
     private lazy var inline = InlineSuggestionController(probe: engine, logger: logger)
+    private lazy var autocomplete = AutocompleteController(probe: engine, logger: logger)
+    private var autocompleteMenuItem: NSMenuItem?
+    private let hud = HUDPanel()
     private lazy var settings = SettingsController()
     private lazy var onboarding: OnboardingController = {
         let controller = OnboardingController()
@@ -45,10 +48,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !AXIsProcessTrusted() {
             requestAccessibility()
         }
-        // Force the inline controller to exist at launch (it is lazy):
-        // with inlineEnabled=1 in defaults, checks must run without
-        // waiting for the first ⌘⇧I toggle.
+        // Force the inline + autocomplete controllers to exist at launch
+        // (they are lazy): enabled features must run without waiting for
+        // the first toggle.
         _ = inline
+        _ = autocomplete
+        refreshAutocompleteMenuItem()
 
         if !PolisherSettings.shared.didOnboard {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -74,6 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(inlineItem)
         inlineMenuItem = inlineItem
         menu.addItem(NSMenuItem(title: "Suggestion Card  (⌘⇧J)", action: #selector(showInlineCard), keyEquivalent: ""))
+        let autocompleteItem = NSMenuItem(title: "Autocomplete  (⌘⇧A)", action: #selector(toggleAutocomplete), keyEquivalent: "")
+        menu.addItem(autocompleteItem)
+        autocompleteMenuItem = autocompleteItem
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Probe Focused Element  (⌘⇧P)", action: #selector(probeNow), keyEquivalent: ""))
@@ -144,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeyManager.shared.register(id: 6, keyCode: 3) { [weak self] in self?.fixInPlace() }     // F
         HotKeyManager.shared.register(id: 7, keyCode: 34) { [weak self] in self?.toggleInline() }   // I
         HotKeyManager.shared.register(id: 8, keyCode: 38) { [weak self] in self?.showInlineCard() } // J
+        HotKeyManager.shared.register(id: 9, keyCode: 0) { [weak self] in self?.toggleAutocomplete() } // A
     }
 
     // MARK: Frontmost app tracking
@@ -192,6 +201,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleInline() {
         inline.toggle()
+    }
+
+    @objc private func toggleAutocomplete() {
+        let s = PolisherSettings.shared
+        s.autocompleteEnabled = !s.autocompleteEnabled
+        refreshAutocompleteMenuItem()
+        if !s.autocompleteEnabled {
+            // Next text change hides any ghost; force it now.
+            logger.log("Autocomplete disabled")
+        } else {
+            logger.log("Autocomplete ENABLED")
+        }
+        hud.show(s.autocompleteEnabled ? "Autocomplete ON" : "Autocomplete off")
+    }
+
+    private func refreshAutocompleteMenuItem() {
+        let on = PolisherSettings.shared.autocompleteEnabled
+        autocompleteMenuItem?.state = on ? .on : .off
     }
 
     @objc private func showInlineCard() {

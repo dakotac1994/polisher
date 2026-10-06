@@ -60,6 +60,21 @@ final class PolisherSettings {
         return parts.joined(separator: "\n")
     }
 
+    // MARK: - Autocomplete (M5)
+
+    /// Ghost-text completions while typing. Off by default (experimental).
+    var autocompleteEnabled: Bool {
+        get { defaults.bool(forKey: "autocompleteEnabled") }
+        set { defaults.set(newValue, forKey: "autocompleteEnabled") }
+    }
+
+    /// Bundle IDs where autocomplete never triggers (comma-separated in
+    /// Settings; e.g. terminals, code editors).
+    var autocompleteDisabledApps: [String] {
+        get { defaults.stringArray(forKey: "autocompleteDisabledApps") ?? [] }
+        set { defaults.set(newValue, forKey: "autocompleteDisabledApps") }
+    }
+
     // MARK: - Local-only stats (counts, never text)
 
     func incrementStat(_ key: String, by amount: Int = 1) {
@@ -103,6 +118,9 @@ protocol WritingEngine {
     /// One or two sentences explaining why an edit is correct. Lazy —
     /// only called when the user taps "Why?".
     func explain(original: String, replacement: String, context: String) async throws -> String
+    /// Continue the text with the next few words (autocomplete).
+    /// Returns the continuation only, or "" when nothing sensible.
+    func complete(prefix: String) async throws -> String
 }
 
 enum WritingEngineError: Error, LocalizedError {
@@ -151,7 +169,7 @@ struct HTTPWritingEngine: WritingEngine {
         }
     }
 
-    private func chat(system: String, user: String) async throws -> String {
+    private func chat(system: String, user: String, maxTokens: Int = 1024) async throws -> String {
         guard let url = URL(string: baseURL.trimmingCharacters(in: .whitespaces) + "/chat/completions") else {
             throw WritingEngineError.unavailable("Bad server URL: \(baseURL)")
         }
@@ -163,7 +181,7 @@ struct HTTPWritingEngine: WritingEngine {
             "model": model, "temperature": 0,
             // Cap output + disable reasoning modes (see PolisherEval):
             // thinking models otherwise stall before answering.
-            "max_tokens": 1024,
+            "max_tokens": maxTokens,
             "reasoning_effort": "none",
             "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
         ])
@@ -206,5 +224,16 @@ struct HTTPWritingEngine: WritingEngine {
         let user = "Text: \(context)\nCorrection: \"\(original)\" → \"\(replacement)\"\nWhy is this correction right?"
         return try await chat(system: system, user: user)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func complete(prefix: String) async throws -> String {
+        let system = "Continue the user's text with the next few words, as they would most likely write them. Match their language, tone, and style. Return ONLY the continuation — no quotes, no commentary, no leading space handling. Stop at a natural phrase boundary, at most about eight words."
+        let raw = try await chat(system: system, user: prefix, maxTokens: 32)
+        // Single line, trimmed; the ghost overlay renders one line.
+        let line = raw.components(separatedBy: .newlines).first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // Cap length so the overlay never sprawls.
+        if line.count > 60 { return String(line.prefix(60)) }
+        return line
     }
 }

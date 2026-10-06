@@ -102,6 +102,20 @@ final class FoundationWritingEngineImpl {
             to: "Text: \(context)\nCorrection: \"\(original)\" → \"\(replacement)\"\nWhy is this correction right?")
         return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    func complete(prefix: String) async throws -> String {
+        guard SystemLanguageModel.default.isAvailable else {
+            throw WritingEngineError.unavailable("Apple Foundation Models unavailable")
+        }
+        let session = LanguageModelSession(
+            instructions: "Continue the user's text with the next few words, as they would most likely write them. Match their language, tone, and style. Return ONLY the continuation — no quotes, no commentary. Stop at a natural phrase boundary, at most about eight words."
+        )
+        let response = try await session.respond(to: prefix)
+        let line = response.content.components(separatedBy: .newlines).first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if line.count > 60 { return String(line.prefix(60)) }
+        return line
+    }
 }
 #endif
 
@@ -142,6 +156,15 @@ struct FoundationWritingEngine: WritingEngine {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             return try await FoundationWritingEngineImpl().explain(original: original, replacement: replacement, context: context)
+        }
+        #endif
+        throw WritingEngineError.unavailable("Apple Foundation Models requires macOS 26+")
+    }
+
+    func complete(prefix: String) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            return try await FoundationWritingEngineImpl().complete(prefix: prefix)
         }
         #endif
         throw WritingEngineError.unavailable("Apple Foundation Models requires macOS 26+")

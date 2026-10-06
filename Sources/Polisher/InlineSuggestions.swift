@@ -47,9 +47,9 @@ final class InlineSuggestionController: NSObject {
         self.logger = logger
         super.init()
         logger.log("Inline controller ready (enabled=\(enabled))")
-        probe.onTextDidChange = { [weak self] in self?.textDidChange() }
-        probe.onFocusDidChange = { [weak self] in self?.clearOverlays(reason: "focus changed") }
-        probe.onGeometryDidChange = { [weak self] in self?.clearOverlays(reason: "window geometry changed") }
+        probe.addTextDidChangeHandler { [weak self] in self?.textDidChange() }
+        probe.addFocusDidChangeHandler { [weak self] in self?.clearOverlays(reason: "focus changed") }
+        probe.addGeometryDidChangeHandler { [weak self] in self?.clearOverlays(reason: "window geometry changed") }
     }
 
     var isEnabled: Bool { enabled }
