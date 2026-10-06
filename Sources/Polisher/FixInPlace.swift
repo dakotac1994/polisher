@@ -96,6 +96,7 @@ final class FixInPlaceController {
                 // anchoring every edit against the full selection text.
                 let bundleID = NSRunningApplication(processIdentifier: targetPID)?.bundleIdentifier
                 let instruction = settings.effectiveInstruction(forBundleID: bundleID)
+                self.logger.log("FixInPlace: effective instruction for \(bundleID ?? "unknown app"): \(instruction.isEmpty ? "(none)" : instruction)")
                 settings.incrementStat("statChecks")
                 var allEdits: [AnchoredEdit] = []
                 let paragraphs = text.components(separatedBy: "\n\n")

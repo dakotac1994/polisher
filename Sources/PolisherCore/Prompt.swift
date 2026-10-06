@@ -35,7 +35,15 @@ var system = """
         system += "\nNever edit these words or phrases, even if they look misspelled or unusual: "
             + words.joined(separator: "; ")
     }
-    if !customInstruction.isEmpty { system += "\nAdditional instruction: \(customInstruction)" }
+    if !customInstruction.isEmpty {
+        system += "\nAdditional instruction: \(customInstruction)"
+        // An explicit user instruction outranks the conservatism rules
+        // above: if it asks for a specific change (e.g. Oxford commas),
+        // make that change even when the text would otherwise be left
+        // alone. Without this, the "objectively wrong" gate silently
+        // vetoes style instructions.
+        system += "\nThis instruction comes from the user and takes precedence over the style/conservatism rules: follow it even for pure style choices."
+    }
     return system
 }
 
