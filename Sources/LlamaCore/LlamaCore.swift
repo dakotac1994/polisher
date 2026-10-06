@@ -7,6 +7,7 @@ public enum LlamaError: Error, LocalizedError {
     case loadFailed(String)
     case tokenizeFailed
     case decodeFailed
+    case grammarFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -14,6 +15,7 @@ public enum LlamaError: Error, LocalizedError {
         case .loadFailed(let why): return "Model load failed: \(why)"
         case .tokenizeFailed: return "Tokenization failed"
         case .decodeFailed: return "Decode failed"
+        case .grammarFailed(let why): return "Grammar setup failed: \(why)"
         }
     }
 }
@@ -110,7 +112,15 @@ public actor LlamaCore {
         var model: OpaquePointer
         var context: OpaquePointer
         var vocab: OpaquePointer
+        /// Runtime chat-template drift check (phase 3): the model's own
+        /// template must contain Gemma's `start_of_turn` marker, matching
+        /// the hardcoded format in `LlamaChat.formatChat`.
+        var templateOK: Bool
     }
+
+    /// Result of the drift check. When false, the engine layer must fall
+    /// back to HTTP rather than generating with a mismatched format.
+    public private(set) var chatTemplateOK = false
 
     /// Load a GGUF. Returns immediately with a progress stream (0.0–1.0);
     /// the blocking load runs on a background thread. Failures surface
@@ -163,7 +173,13 @@ public actor LlamaCore {
             llama_model_free(model)
             return .failure(.loadFailed("llama_init_from_model returned NULL"))
         }
-        return .success(LoadedHandles(model: model, context: context, vocab: vocab))
+        // Phase 3 drift check: the GGUF's own chat template must contain
+        // Gemma's turn markers. A null template also counts as drift.
+        let templateOK: Bool = {
+            guard let cstr = llama_model_chat_template(model, nil) else { return false }
+            return String(cString: cstr).contains("start_of_turn")
+        }()
+        return .success(LoadedHandles(model: model, context: context, vocab: vocab, templateOK: templateOK))
     }
 
     private func finishLoad(_ result: Result<LoadedHandles, LlamaError>) {
@@ -174,6 +190,7 @@ public actor LlamaCore {
             context = h.context
             vocab = h.vocab
             nPast = 0
+            chatTemplateOK = h.templateOK
             loadState = .ready
         case .failure(let why):
             loadState = .failed(why.localizedDescription)
@@ -189,6 +206,7 @@ public actor LlamaCore {
         self.model = nil
         self.vocab = nil
         nPast = 0
+        chatTemplateOK = false
         loadState = .idle
     }
 
@@ -232,9 +250,49 @@ public actor LlamaCore {
         }
     }
 
-    /// Greedy single-turn completion. `prompt` is used as-is (chat
-    /// template formatting lands in phase 3); returns the generated text
-    /// only, up to `maxTokens` tokens. Fresh KV cache per call.
+    /// Shared token loop: sample → EOG check → decode, until maxTokens.
+    /// The caller owns the sampler chain (greedy for `complete`,
+    /// grammar-constrained for `checkJSON`).
+    private func generate(chain: OpaquePointer, context: OpaquePointer,
+                          vocab: OpaquePointer, maxTokens: Int) throws -> String {
+        var outBytes: [UInt8] = []
+        var generated = 0
+        while generated < maxTokens {
+            let token = llama_sampler_sample(chain, context, -1)
+            if llama_vocab_is_eog(vocab, token) { break }
+            pieceBytes(token: token, vocab: vocab, into: &outBytes)
+            try decode(tokens: [token], context: context)
+            generated += 1
+        }
+        return String(decoding: outBytes, as: UTF8.self)
+    }
+
+    /// Greedy sampler chain: temp(0.0) -> dist. The caller frees it.
+    private func makeGreedyChain() -> OpaquePointer {
+        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
+        return chain
+    }
+
+    /// Grammar-constrained chain for `check()`: the GBNF edits grammar
+    /// prunes invalid tokens first, then greedy picks the best valid one.
+    /// Throws if the grammar doesn't compile (fail loud, not wrong).
+    private func makeGrammarChain(vocab: OpaquePointer) throws -> OpaquePointer {
+        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        guard let grammar = llama_sampler_init_grammar(vocab, LlamaChat.editsGrammar, "root") else {
+            llama_sampler_free(chain)
+            throw LlamaError.grammarFailed("llama_sampler_init_grammar returned NULL")
+        }
+        llama_sampler_chain_add(chain, grammar)
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
+        return chain
+    }
+
+    /// Greedy single-turn completion. `prompt` is used as-is (use
+    /// `LlamaChat.formatChat` for chat prompts); returns the generated
+    /// text only, up to `maxTokens` tokens. Fresh KV cache per call.
     public func complete(prompt: String, maxTokens: Int) async throws -> String {
         guard let model, let context, let vocab else { throw LlamaError.notLoaded }
         _ = model // (kept alive by context)
@@ -250,34 +308,43 @@ public actor LlamaCore {
         llama_memory_clear(llama_get_memory(context), false)
         nPast = 0
 
-        // Greedy sampler chain: temp(0.0) -> dist. The chain owns its samplers.
-        let chain = llama_sampler_chain_init(llama_sampler_chain_default_params())
+        let chain = makeGreedyChain()
         defer { llama_sampler_free(chain) }
-        llama_sampler_chain_add(chain, llama_sampler_init_temp(0.0))
-        llama_sampler_chain_add(chain, llama_sampler_init_dist(1234))
 
         let promptTokens = try tokenize(prompt, vocab: vocab)
         guard !promptTokens.isEmpty else { return "" }
         try decode(tokens: promptTokens, context: context)
         let tPrompt = Date()
 
-        var outBytes: [UInt8] = []
-        var generated = 0
-        while generated < maxTokens {
-            let token = llama_sampler_sample(chain, context, -1)
-            if llama_vocab_is_eog(vocab, token) { break }
-            pieceBytes(token: token, vocab: vocab, into: &outBytes)
-            try decode(tokens: [token], context: context)
-            generated += 1
-        }
+        let out = try generate(chain: chain, context: context, vocab: vocab, maxTokens: maxTokens)
         if timing {
             let promptMs = tPrompt.timeIntervalSince(t0) * 1000
             let genMs = Date().timeIntervalSince(tPrompt) * 1000
-            let tps = genMs > 0 ? Double(generated) / (genMs / 1000) : 0
-            fputs(String(format: "[timing] prompt_decode=%.0fms gen_total=%.0fms gen_tokens=%d (%.1f tok/s)\n",
-                         promptMs, genMs, generated, tps), stderr)
+            fputs(String(format: "[timing] prompt_decode=%.0fms gen_total=%.0fms\n",
+                         promptMs, genMs), stderr)
         }
-        return String(decoding: outBytes, as: UTF8.self)
+        return out
+    }
+
+    /// Grammar-constrained `check()`: formats a Gemma chat prompt and
+    /// generates JSON matching `LlamaChat.editsGrammar`, parsed
+    /// downstream by `parseEditsJSON` (unchanged). Returns the raw JSON.
+    public func checkJSON(systemPrompt: String, text: String, maxTokens: Int = 512) async throws -> String {
+        guard let model, let context, let vocab else { throw LlamaError.notLoaded }
+        _ = model // (kept alive by context)
+
+        llama_memory_clear(llama_get_memory(context), false)
+        nPast = 0
+
+        let prompt = LlamaChat.formatChat(system: systemPrompt, user: text)
+        let promptTokens = try tokenize(prompt, vocab: vocab)
+        guard !promptTokens.isEmpty else { return "" }
+        try decode(tokens: promptTokens, context: context)
+
+        let chain = try makeGrammarChain(vocab: vocab)
+        defer { llama_sampler_free(chain) }
+
+        return try generate(chain: chain, context: context, vocab: vocab, maxTokens: maxTokens)
     }
 
     /// Micro-benchmark: isolates batch decode vs single-token decode vs

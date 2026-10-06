@@ -1,5 +1,6 @@
 import Foundation
 import LlamaCore
+import PolisherCore
 
 /// Dev smoke test for the embedded engine (M6 phase 2).
 /// Loads a GGUF in-process and runs one greedy completion, printing
@@ -59,9 +60,42 @@ struct LlamaSmoke {
             exit(1)
         }
 
+        // Phase 3 drift check: the GGUF's own chat template must match the
+        // hardcoded Gemma format. Mismatch -> the engine layer falls back
+        // to HTTP (never generate with the wrong format).
+        let templateOK = await core.chatTemplateOK
+        print("chat template drift check: \(templateOK ? "OK" : "DRIFTED")")
+        if !templateOK {
+            printErr("template drifted — embedded check() must not run\n")
+            exit(1)
+        }
+
         do {
             if args.contains("--bench") {
                 try await core.bench()
+                return
+            }
+            // Phase 3 gate: grammar-constrained check() whose output
+            // parseEditsJSON accepts. Oxford-comma case:
+            // "I bought apples, bananas and cherries." ->
+            // one edit: "bananas and cherries" -> "bananas, and cherries".
+            if let checkText = flag("--check") {
+                let system = buildGrammarSystemPrompt(
+                    dictionary: [],
+                    customInstruction: "Always use Oxford commas.")
+                let c0 = Date()
+                let raw = try await core.checkJSON(systemPrompt: system, text: checkText)
+                let ms = Date().timeIntervalSince(c0) * 1000
+                print("raw JSON (\(Int(ms)) ms): \(raw)")
+                guard let edits = parseEditsJSON(raw) else {
+                    print("CHECK FAIL: parseEditsJSON rejected the output")
+                    exit(1)
+                }
+                print("parsed \(edits.count) edit(s):")
+                for e in edits {
+                    print("  \"\(e.original)\" -> \"\(e.replacement)\" [\(e.type)]")
+                }
+                print("CHECK PASS: valid edits JSON")
                 return
             }
             let c0 = Date()
