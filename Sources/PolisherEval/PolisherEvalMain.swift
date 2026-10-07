@@ -7,6 +7,7 @@ import PolisherCore
 ///   PolisherEval --corpus Tests/EvalCorpus/corpus.json --engine noop
 ///   PolisherEval --corpus ... --engine fm
 ///   PolisherEval --corpus ... --engine http --base-url http://localhost:11434/v1 --model qwen3.5:4b
+///   PolisherEval --corpus ... --engine embedded --concurrency 1   (M6: in-process llama.cpp, no server)
 ///   PolisherEval ... --out report.json --limit 20
 ///   PolisherEval ... --max-per-category 25   (stratified quick screen)
 ///
@@ -56,8 +57,10 @@ struct PolisherEval {
             let base = value(for: "--base-url") ?? "http://localhost:11434/v1"
             let model = value(for: "--model") ?? "qwen3.5:4b"
             engine = OpenAICompatibleEngine(name: "http(\(model) @ \(base))", baseURL: base, model: model)
+        case "embedded":
+            engine = EmbeddedLlamaEngine()
         default:
-            FileHandle.standardError.write("error: unknown --engine \(engineKind) (noop|fm|http)\n".data(using: .utf8)!)
+            FileHandle.standardError.write("error: unknown --engine \(engineKind) (noop|fm|http|embedded)\n".data(using: .utf8)!)
             exit(2)
         }
 
@@ -65,8 +68,9 @@ struct PolisherEval {
         // Concurrent with ordered results + progress, so long runs show
         // life instead of silence. Default 4 workers (Ollama/llama.cpp
         // handle parallel requests fine on Apple Silicon); FM stays
-        // serial by nature of the on-device session.
-        let concurrency = max(1, value(for: "--concurrency").flatMap(Int.init) ?? (engineKind == "fm" ? 1 : 4))
+        // serial by nature of the on-device session, and embedded stays
+        // serial because one llama.cpp context can't generate concurrently.
+        let concurrency = max(1, value(for: "--concurrency").flatMap(Int.init) ?? (engineKind == "fm" || engineKind == "embedded" ? 1 : 4))
         var outputs = [EngineOutput?](repeating: nil, count: corpus.cases.count)
         let total = corpus.cases.count
         await withTaskGroup(of: (Int, EngineOutput).self) { group in

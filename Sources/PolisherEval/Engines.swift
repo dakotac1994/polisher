@@ -1,5 +1,47 @@
 import Foundation
+import LlamaCore
 import PolisherCore
+
+/// Embedded llama.cpp engine for the M6 regression gate: the same GGUF
+/// the app will use, no server process. Warms the model once, then runs
+/// cases through the grammar-constrained checkJSON path — the exact
+/// code path `LlamaCppWritingEngine.check()` uses.
+///
+/// Note: llama.cpp contexts are not safe for concurrent generation;
+/// the actor serializes calls, so run with `--concurrency 1`.
+final class EmbeddedLlamaEngine: EvalEngine, Sendable {
+    var name: String { "embedded(llama.cpp)" }
+    private let core = LlamaCore()
+
+    func correct(text: String) async -> EngineOutput {
+        let started = Date()
+        func done(_ edits: [AnchoredEdit], _ raw: String, _ ok: Bool, _ err: String?) -> EngineOutput {
+            EngineOutput(anchoredEdits: edits, rawResponse: raw, parseSucceeded: ok,
+                         latencyMs: Date().timeIntervalSince(started) * 1000, errorMessage: err)
+        }
+        await core.ensureLoaded()
+        switch await core.loadState {
+        case .failed(let why):
+            return done([], "", false, "model load failed: \(why)")
+        case .ready:
+            break
+        case .idle, .loading:
+            return done([], "", false, "model not ready")
+        }
+        guard await core.chatTemplateOK else {
+            return done([], "", false, "chat template drifted")
+        }
+        do {
+            let raw = try await core.checkJSON(systemPrompt: grammarSystemPrompt, text: text)
+            guard let edits = parseEditsJSON(raw) else {
+                return done([], raw, false, "parseEditsJSON rejected output")
+            }
+            return done(edits, raw, true, nil)
+        } catch {
+            return done([], "", false, error.localizedDescription)
+        }
+    }
+}
 
 /// Baseline: never edits. Must score 100% on clean/protected and 0 exact
 /// matches on errors — if it doesn't, the scorer is broken, not the engine.

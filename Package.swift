@@ -22,7 +22,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "PolisherEval",
-            dependencies: ["PolisherCore"]
+            dependencies: ["PolisherCore", "LlamaCore"]
         ),
         .testTarget(
             name: "PolisherCoreTests",

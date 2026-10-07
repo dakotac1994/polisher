@@ -55,6 +55,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = autocomplete
         refreshAutocompleteMenuItem()
 
+        // M6 cutover: migrate stock server setups to the embedded
+        // engine, then pre-warm the model in the background so the
+        // first hotkey press doesn't wait on a cold 2.5 GB mmap.
+        PolisherSettings.shared.migrateToEmbeddedIfStock()
+        if PolisherSettings.shared.engineKind == .embedded {
+            LlamaCppWritingEngine.prewarm()
+        }
+
         if !PolisherSettings.shared.didOnboard {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.onboarding.show()

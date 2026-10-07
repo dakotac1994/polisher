@@ -1,4 +1,5 @@
 import Foundation
+import LlamaCore
 import PolisherCore
 
 /// Persistent settings for the real build. Personal tool, single Mac:
@@ -14,11 +15,26 @@ final class PolisherSettings {
     }
 
     var engineKind: EngineKind {
-        // Default: local server. Apple Intelligence is opt-in per user
-        // (Aaron keeps it disabled), so FM is a Settings choice, not the
-        // out-of-box default. See docs/engine-decision.md.
-        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .http }
+        // Default: embedded llama.cpp (M6 cutover). The local-server
+        // engine stays available in Settings for custom setups.
+        get { EngineKind(rawValue: defaults.string(forKey: "engineKind") ?? "") ?? .embedded }
         set { defaults.set(newValue.rawValue, forKey: "engineKind") }
+    }
+
+    /// One-time M6 cutover: users on the stock local-server setup move
+    /// to the embedded engine. Only migrates when (a) the engine is the
+    /// default localhost:8080 server — i.e. never customized, so this
+    /// is the stock Gemma setup the embedded engine replaces — and
+    /// (b) a GGUF is actually cached. Custom server setups (Ollama on
+    /// :11434, etc.) and explicit choices are left alone.
+    func migrateToEmbeddedIfStock() {
+        guard !defaults.bool(forKey: "didMigrateToEmbedded") else { return }
+        defaults.set(true, forKey: "didMigrateToEmbedded")
+        guard engineKind == .http,
+              httpBaseURL == "http://localhost:8080/v1",
+              LlamaCore.discoverGGUF() != nil else { return }
+        engineKind = .embedded
+        NSLog("[polisher] migrated default engine to Embedded llama.cpp (M6 cutover)")
     }
     var httpBaseURL: String {
         // Default: llama-server serving Gemma 4 (Tools/run-gemma-local.sh).

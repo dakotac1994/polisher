@@ -23,6 +23,14 @@ struct LlamaCppWritingEngine: WritingEngine {
 
     var displayName: String { "Embedded llama.cpp" }
 
+    /// Start loading the model in the background. Call once at app
+    /// launch when embedded is the active engine so the first hotkey
+    /// press isn't waiting on a 2.5 GB mmap. Safe to call repeatedly;
+    /// the actor starts the load exactly once.
+    static func prewarm() {
+        Task.detached { await Self.core.ensureLoaded() }
+    }
+
     func status() async -> String {
         switch await Self.core.loadState {
         case .idle:
