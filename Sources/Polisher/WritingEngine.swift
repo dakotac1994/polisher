@@ -22,19 +22,25 @@ final class PolisherSettings {
     }
 
     /// One-time M6 cutover: users on the stock local-server setup move
-    /// to the embedded engine. Only migrates when (a) the engine is the
-    /// default localhost:8080 server — i.e. never customized, so this
-    /// is the stock Gemma setup the embedded engine replaces — and
-    /// (b) a GGUF is actually cached. Custom server setups (Ollama on
-    /// :11434, etc.) and explicit choices are left alone.
+    /// to the embedded engine. Never overrides an explicit valid choice
+    /// other than stock HTTP; custom server setups (Ollama on :11434,
+    /// etc.) are left alone. A stale/unknown stored value (from earlier
+    /// iterations) or fresh install takes the new default explicitly.
     func migrateToEmbeddedIfStock() {
         guard !defaults.bool(forKey: "didMigrateToEmbedded") else { return }
         defaults.set(true, forKey: "didMigrateToEmbedded")
-        guard engineKind == .http,
-              httpBaseURL == "http://localhost:8080/v1",
-              LlamaCore.discoverGGUF() != nil else { return }
-        engineKind = .embedded
-        NSLog("[polisher] migrated default engine to Embedded llama.cpp (M6 cutover)")
+        guard LlamaCore.discoverGGUF() != nil else { return }
+        let stored = defaults.string(forKey: "engineKind") ?? ""
+        switch EngineKind(rawValue: stored) {
+        case .none:
+            engineKind = .embedded
+            NSLog("[polisher] set default engine to Embedded llama.cpp (M6 cutover)")
+        case .http where httpBaseURL == "http://localhost:8080/v1":
+            engineKind = .embedded
+            NSLog("[polisher] migrated default engine to Embedded llama.cpp (M6 cutover)")
+        case .http, .foundationModels, .embedded:
+            break
+        }
     }
     var httpBaseURL: String {
         // Default: llama-server serving Gemma 4 (Tools/run-gemma-local.sh).

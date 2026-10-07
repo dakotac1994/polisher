@@ -15,6 +15,17 @@ rm -rf "${APP_DIR}"
 mkdir -p "${BIN_DIR}" "${APP_DIR}/Contents/Resources"
 cp ".build/release/${APP_NAME}" "${BIN_DIR}/${APP_NAME}"
 
+# M6: embed the llama.cpp framework. The binary links
+# @rpath/llama.framework, so it must ship inside the bundle or the
+# app dies at dyld launch. SwiftPM stages it at .build/release/.
+if [ -d ".build/release/llama.framework" ]; then
+    FW_DIR="${APP_DIR}/Contents/Frameworks"
+    mkdir -p "${FW_DIR}"
+    rm -rf "${FW_DIR}/llama.framework"
+    cp -R ".build/release/llama.framework" "${FW_DIR}/"
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "${BIN_DIR}/${APP_NAME}"
+fi
+
 cat > "${APP_DIR}/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
