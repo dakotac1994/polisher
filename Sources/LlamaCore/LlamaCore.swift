@@ -49,6 +49,12 @@ public actor LlamaCore {
     }
     public private(set) var loadState: LoadState = .idle
 
+    /// 0.0–1.0 progress of the current/last load. For status reporting.
+    public private(set) var loadProgress: Double = 0
+
+    /// Filename of the loaded GGUF (e.g. "gemma-4-e2b-q8_0.gguf").
+    public private(set) var loadedModelName: String = ""
+
     public init() {}
 
     // MARK: - Backend
@@ -118,6 +124,7 @@ public actor LlamaCore {
         /// template must contain Gemma 4's `<|turn>` marker, matching
         /// the hardcoded format in `LlamaChat.formatChat`.
         var templateOK: Bool
+        var modelName: String
     }
 
     /// Result of the drift check. When false, the engine layer must fall
@@ -141,6 +148,30 @@ public actor LlamaCore {
             sinkValue.continuation.finish()
         }
         return stream
+    }
+
+    /// Ensure a model is loaded, starting a background load on first use.
+    /// Safe to call repeatedly and concurrently (actor-serialized): the
+    /// first caller starts the load, others wait for an in-progress one.
+    /// When this returns, `loadState` is `.ready` or `.failed`.
+    public func ensureLoaded() async {
+        switch loadState {
+        case .idle:
+            guard let url = Self.discoverGGUF() else {
+                loadState = .failed("No GGUF found in ~/.cache/huggingface/hub")
+                return
+            }
+            loadProgress = 0
+            let stream = loadModel(at: url) // sets .loading
+            for await p in stream { loadProgress = p }
+        case .loading:
+            // Another task started the load; wait for it to finish.
+            while case .loading = loadState {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        case .ready, .failed:
+            break
+        }
     }
 
     /// Runs off-actor. Never touches actor state.
@@ -182,7 +213,7 @@ public actor LlamaCore {
             guard let cstr = llama_model_chat_template(model, nil) else { return false }
             return String(cString: cstr).contains("<|turn>")
         }()
-        return .success(LoadedHandles(model: model, context: context, vocab: vocab, templateOK: templateOK))
+        return .success(LoadedHandles(model: model, context: context, vocab: vocab, templateOK: templateOK, modelName: url.lastPathComponent))
     }
 
     private func finishLoad(_ result: Result<LoadedHandles, LlamaError>) {
@@ -194,6 +225,8 @@ public actor LlamaCore {
             vocab = h.vocab
             nPast = 0
             chatTemplateOK = h.templateOK
+            loadedModelName = h.modelName
+            loadProgress = 1.0
             loadState = .ready
         case .failure(let why):
             loadState = .failed(why.localizedDescription)
@@ -210,6 +243,8 @@ public actor LlamaCore {
         self.vocab = nil
         nPast = 0
         chatTemplateOK = false
+        loadProgress = 0
+        loadedModelName = ""
         loadState = .idle
     }
 

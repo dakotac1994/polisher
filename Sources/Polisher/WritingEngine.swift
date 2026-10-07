@@ -10,6 +10,7 @@ final class PolisherSettings {
     enum EngineKind: String, CaseIterable {
         case foundationModels = "Apple Foundation Models"
         case http = "Local server (Ollama / llama.cpp / LM Studio)"
+        case embedded = "Embedded llama.cpp (no server)"
     }
 
     var engineKind: EngineKind {
@@ -146,6 +147,8 @@ func makeWritingEngine() -> WritingEngine {
             baseURL: PolisherSettings.shared.httpBaseURL,
             model: PolisherSettings.shared.httpModel
         )
+    case .embedded:
+        return LlamaCppWritingEngine()
     }
 }
 
