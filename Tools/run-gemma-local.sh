@@ -51,4 +51,4 @@ fi
 echo "Serving: $GGUF"
 echo "Endpoint: http://localhost:$PORT/v1  (model name for clients: gemma-4-local)"
 echo "Eval: .build/debug/PolisherEval --corpus Tests/EvalCorpus/corpus.json --engine http --base-url http://localhost:$PORT/v1 --model gemma-4-local --out /tmp/gemma-local.json"
-exec llama-server -m "$GGUF" --port "$PORT" --ctx-size 8192
+exec llama-server -m "$GGUF" --port "$PORT" --ctx-size 8192 --alias "gemma-4-local"
