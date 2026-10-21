@@ -15,11 +15,31 @@ jobs:
       - name: Swift version
         run: swift --version
 
+      - name: Verify swift-testing is available
+        # The unit suite is written against swift-testing (Testing.framework),
+        # which needs Swift 6.0+ / Xcode 16+. Fail here with a clear message
+        # instead of a "no such module 'Testing'" compile error further down.
+        run: |
+          test -d "$(xcrun --show-sdk-platform-path)/Developer/Library/Frameworks/Testing.framework" \
+            || { echo "swift-testing not found in the platform frameworks — this runner's Xcode is too old"; exit 1; }
+
+      - name: Fetch prebuilt llama.cpp XCFramework
+        # Package.swift declares a .binaryTarget at Frameworks/llama.xcframework,
+        # but Frameworks/ is gitignored (it is a ~1GB build artifact). Without
+        # this step `swift build` fails with "local binary target 'llama' …
+        # does not contain a binary artifact" — which is why every CI run has
+        # been red since the M6 llama.cpp embed landed. The prebuilt download
+        # needs no Xcode and no cmake: just curl + unzip.
+        run: bash Scripts/build-llama-xcframework.sh
+
       - name: Build (debug)
         run: swift build
 
       - name: Unit tests
-        run: swift test
+        # Tools/test.sh runs `swift test`, and adds the Command Line Tools
+        # swift-testing search path and runtime rpaths when full Xcode is
+        # absent — one command for local runs and CI runs alike.
+        run: bash Tools/test.sh
 
       - name: Eval harness smoke (noop baseline)
         run: |
@@ -57,11 +77,25 @@ jobs:
       - name: Swift version
         run: swift --version
 
+      - name: Verify swift-testing is available
+        # The unit suite is written against swift-testing (Testing.framework),
+        # which needs Swift 6.0+ / Xcode 16+. Fail here with a clear message
+        # instead of a "no such module 'Testing'" compile error further down.
+        run: |
+          test -d "$(xcrun --show-sdk-platform-path)/Developer/Library/Frameworks/Testing.framework" \
+            || { echo "swift-testing not found in the platform frameworks — this runner's Xcode is too old"; exit 1; }
+
+      - name: Fetch prebuilt llama.cpp XCFramework
+        # Same reason as the build job above: Frameworks/ is gitignored, so the
+        # binary target must be fetched before swift build.
+        run: bash Scripts/build-llama-xcframework.sh
+
       - name: Build (debug)
         run: swift build
 
       - name: Unit tests
-        run: swift test
+        # Same command as the build job above — local and CI runs alike.
+        run: bash Tools/test.sh
 
       - name: FM engine smoke (non-gating)
         # Hosted runners may not have Apple Intelligence available; the
