@@ -13,6 +13,15 @@ echo "=== 1. pull + build ==="
 git fetch origin && git reset --hard origin/main
 swift build -c release && ./Scripts/bundle.sh
 
+echo "=== 1b. unit tests ==="
+# The suite is written against swift-testing, which ships with the Command
+# Line Tools as well as full Xcode, and Tools/test.sh supplies the CLT-only
+# search path and runtime rpaths. Running it here means every end-to-end
+# verification round is preceded by the unit suite over the same code that
+# origin/main just checked out — a regression fails before the Accessibility
+# state is touched.
+bash Tools/test.sh
+
 # Only wipe the Accessibility grant when the app is signed ad-hoc. An ad-hoc
 # signature's designated requirement is cdhash-based, so the cdhash changes on
 # every rebuild and macOS treats the new build as a different app — the grant
