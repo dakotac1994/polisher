@@ -7,10 +7,12 @@ architecture).
 
 ## Decision: download the prebuilt XCFramework (no Xcode needed)
 
-- **Default path:** download upstream's prebuilt `llama-<tag>-xcframework.zip`
-  for the pinned tag (`Scripts/build-llama-xcframework.sh`, ~30s, 62MB).
-  No Xcode, no cmake — just curl + unzip. It's built with Metal on and
-  shaders embedded. Verified 2026-10-06: tag `b11445` carries the asset
+- **Default path:** SwiftPM fetches upstream's prebuilt
+  `llama-<tag>-xcframework.zip` for the pinned tag itself — the package
+  declares it as a **remote** `.binaryTarget` (URL + SHA-256 checksum), so a
+  fresh clone builds with no setup step, locally and in CI, with identical
+  bytes. No Xcode, no cmake, no manual download. It's built with Metal on
+  and shaders embedded. Verified 2026-10-06: tag `b11445` carries the asset
   with `llama.h` + Metal backend, macOS arm64 slice included.
 - **Trade-off (verified):** the prebuilt is made with
   `LLAMA_BUILD_COMMON=OFF`, so it does **not** include `common/`
@@ -24,14 +26,12 @@ architecture).
   clones at the pinned tag and runs upstream's `build-xcframework.sh`
   macos with `LLAMA_BUILD_COMMON=ON` (full Jinja parity). Needs full
   Xcode.app (Xcode CMake generator; CLT alone fails) + cmake, ~1–3 min.
-- Either path drops `Frameworks/llama.xcframework` (gitignored),
-  consumed via SwiftPM `.binaryTarget`. SwiftPM never builds llama.cpp
-  itself. Hand-compiling sources in a SwiftPM C target was evaluated
-  and rejected (per-file compiler defines per backend dir don't fit
-  SwiftPM's single `cSettings` block).
-- The tag is pinned in the script and never floats (llama.cpp's C API
-  churns — `llama_chat_apply_template` was removed from `llama.h` on
-  master in 2026).
+  The result lands in `Frameworks/llama.xcframework` (gitignored); build
+  with `POLISHER_LLAMA_LOCAL=1` to link that local build instead of the
+  downloaded one.
+- The tag is pinned in `Package.swift` (URL + checksum) and never floats
+  (llama.cpp's C API churns — `llama_chat_apply_template` was removed from
+  `llama.h` on master in 2026).
 
 ### CMake flags
 
@@ -48,8 +48,10 @@ needed (ad-hoc-signed, non-sandboxed; Metal compute needs none).
 
 - Binary: ~6–10 MB added (static link, dead-code stripping; .gguf is
   NOT shipped — still discovered in `~/.cache/huggingface/hub`).
-- Setup: one-time ~30s download (prebuilt) or ~1–3 min local build;
-  afterwards the binaryTarget costs nothing incremental.
+- Setup: none for the default path (SwiftPM downloads and verifies the
+  artifact on first build, then caches it); ~1–3 min local build for the
+  `--from-source` escape hatch. Afterwards the binaryTarget costs nothing
+  incremental.
 
 ## Architecture
 

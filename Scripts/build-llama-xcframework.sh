@@ -1,21 +1,28 @@
 #!/bin/bash
-# Fetch (or build) the llama.cpp XCFramework for Polisher (M6, one-time).
+# Fetch (or build) the llama.cpp XCFramework for Polisher (M6).
 #
-# Default: download upstream's prebuilt XCFramework for the pinned tag.
-# No Xcode, no cmake — just curl + unzip (~30s, 62MB). It's built with
-# Metal on and the shaders embedded. Note: the prebuilt is made with
-# LLAMA_BUILD_COMMON=OFF, so it does NOT include common/ chat-template
-# rendering — see docs/m6-embedded-llamacpp-plan.md for how phase 3
-# handles chat formatting without it.
+# NO SETUP STEP NEEDED ANY MORE: Package.swift declares the prebuilt as a
+# REMOTE .binaryTarget (URL + SHA-256), so SwiftPM downloads and verifies the
+# artifact itself on a fresh clone — locally and in CI, with identical bytes.
+# This script is kept for two things:
 #
-# --from-source: clone ggml-org/llama.cpp at the pinned tag (shallow) and
-# run upstream's build-xcframework.sh macos with our flags. Needs full
-# Xcode.app (the Xcode CMake generator; CLT alone fails) + cmake.
-# Enables LLAMA_BUILD_COMMON=ON (Jinja chat templates) and disables mtmd.
+#   * --from-source (the escape hatch): clone ggml-org/llama.cpp at the
+#     pinned tag (shallow) and run upstream's build-xcframework.sh macos with
+#     our flags. Needs full Xcode.app (the Xcode CMake generator; CLT alone
+#     fails) + cmake. Enables LLAMA_BUILD_COMMON=ON (Jinja chat templates)
+#     and disables mtmd. Build with POLISHER_LLAMA_LOCAL=1 to link it.
+#   * the default download path, for an offline/air-gapped machine or to
+#     produce a local copy: it downloads upstream's prebuilt XCFramework for
+#     the pinned tag. No Xcode, no cmake — just curl + unzip (~30s, 62MB).
+#     It's built with Metal on and the shaders embedded. Note: the prebuilt
+#     is made with LLAMA_BUILD_COMMON=OFF, so it does NOT include common/
+#     chat-template rendering — see docs/m6-embedded-llamacpp-plan.md for how
+#     phase 3 handles chat formatting without it. The bytes are identical to
+#     the artifact SwiftPM downloads.
 #
-# Output (either path): Frameworks/llama.xcframework (gitignored),
-# consumed by SwiftPM as a .binaryTarget — SwiftPM never builds llama.cpp
-# itself, so incremental app builds cost nothing extra.
+# Output (either path): Frameworks/llama.xcframework (gitignored).
+# SwiftPM never builds llama.cpp itself, so incremental app builds cost
+# nothing extra.
 # Re-run with FORCE=1 to re-fetch/rebuild, or LLAMA_TAG=... to bump the pin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
