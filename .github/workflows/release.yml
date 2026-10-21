@@ -12,14 +12,18 @@ permissions:
 
 jobs:
   build-and-upload:
-    runs-on: macos-14
+    # macos-15, not macos-14: the macos-14 image is deprecated (fully
+    # unsupported from 2026-11-02) and its default Xcode is 15.4 — Swift
+    # 5.10, which has no swift-testing, so `swift test` cannot compile the
+    # suite there. macos-15 defaults to Xcode 16.4 (Swift 6.2).
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.release.tag_name }}
 
       - name: Unit tests
-        run: swift test
+        run: bash Tools/test.sh
 
       - name: Bundle app (release)
         run: |

@@ -8,7 +8,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    # macos-15, not macos-14: the macos-14 image is deprecated (fully
+    # unsupported from 2026-11-02) and its default Xcode is 15.4 — Swift
+    # 5.10, which has no swift-testing, so the suite cannot compile there.
+    # macos-15 defaults to Xcode 16.4 (Swift 6.2).
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
 
@@ -23,16 +27,10 @@ jobs:
           test -d "$(xcrun --show-sdk-platform-path)/Developer/Library/Frameworks/Testing.framework" \
             || { echo "swift-testing not found in the platform frameworks — this runner's Xcode is too old"; exit 1; }
 
-      - name: Fetch prebuilt llama.cpp XCFramework
-        # Package.swift declares a .binaryTarget at Frameworks/llama.xcframework,
-        # but Frameworks/ is gitignored (it is a ~1GB build artifact). Without
-        # this step `swift build` fails with "local binary target 'llama' …
-        # does not contain a binary artifact" — which is why every CI run has
-        # been red since the M6 llama.cpp embed landed. The prebuilt download
-        # needs no Xcode and no cmake: just curl + unzip.
-        run: bash Scripts/build-llama-xcframework.sh
-
       - name: Build (debug)
+        # The llama.cpp XCFramework is fetched by SwiftPM itself: Package.swift
+        # declares it as a remote .binaryTarget (pinned URL + SHA-256), so a
+        # fresh checkout needs no fetch step here.
         run: swift build
 
       - name: Unit tests
@@ -69,7 +67,7 @@ jobs:
   build-macos26:
     # macOS 26 runners are GA (GitHub changelog, 2026-02-26). This job
     # compiles the Foundation Models code paths against the macOS 26 SDK —
-    # they are compile-guarded out on the macos-14 job above.
+    # they are compile-guarded out on the macos-15 job above.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -85,12 +83,9 @@ jobs:
           test -d "$(xcrun --show-sdk-platform-path)/Developer/Library/Frameworks/Testing.framework" \
             || { echo "swift-testing not found in the platform frameworks — this runner's Xcode is too old"; exit 1; }
 
-      - name: Fetch prebuilt llama.cpp XCFramework
-        # Same reason as the build job above: Frameworks/ is gitignored, so the
-        # binary target must be fetched before swift build.
-        run: bash Scripts/build-llama-xcframework.sh
-
       - name: Build (debug)
+        # Same as the build job above — SwiftPM fetches the pinned llama.cpp
+        # XCFramework itself.
         run: swift build
 
       - name: Unit tests
