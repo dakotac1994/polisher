@@ -13,21 +13,39 @@ echo "=== 1. pull + build ==="
 git fetch origin && git reset --hard origin/main
 swift build -c release && ./Scripts/bundle.sh
 
-echo "=== 2. clear the stale Accessibility TCC entry (ad-hoc signature changes every build) ==="
-pkill -x Polisher 2>/dev/null || true
-sleep 1
-tccutil reset Accessibility com.aaroncross.polisher 2>/dev/null || true
+# Only wipe the Accessibility grant when the app is signed ad-hoc. An ad-hoc
+# signature's designated requirement is cdhash-based, so the cdhash changes on
+# every rebuild and macOS treats the new build as a different app — the grant
+# must be redone. A certificate-based requirement is stable across rebuilds,
+# so resetting the TCC entry would needlessly throw away a working grant that
+# the human only has to set up once.
+if codesign -d -r- build/Polisher.app 2>/dev/null | grep -q 'certificate root'; then
+    echo "=== 2. keeping the Accessibility TCC entry (stable certificate signature) ==="
+    pkill -x Polisher 2>/dev/null || true
+    sleep 1
+    NEEDS_MANUAL_GRANT=0
+else
+    echo "=== 2. clear the stale Accessibility TCC entry (ad-hoc signature changes every build) ==="
+    pkill -x Polisher 2>/dev/null || true
+    sleep 1
+    tccutil reset Accessibility com.aaroncross.polisher 2>/dev/null || true
+    NEEDS_MANUAL_GRANT=1
+fi
 
 echo "=== 3. launch Polisher ==="
 open build/Polisher.app
 sleep 2
 
-echo
-echo "=== MANUAL STEP ==="
-echo "Grant Accessibility: System Settings → Privacy & Security →"
-echo "Accessibility → + → select build/Polisher.app → Open → toggle ON."
-echo "(The stale entry was cleared above, so this adds the fresh binary.)"
-read -r -p "Press Enter when done… "
+if [ "$NEEDS_MANUAL_GRANT" = "1" ]; then
+    echo
+    echo "=== MANUAL STEP ==="
+    echo "Grant Accessibility: System Settings → Privacy & Security →"
+    echo "Accessibility → + → select build/Polisher.app → Open → toggle ON."
+    echo "(The stale entry was cleared above, so this adds the fresh binary.)"
+    read -r -p "Press Enter when done… "
+else
+    echo "Signature is stable — reusing the existing Accessibility grant."
+fi
 
 LOG=~/Library/Logs/Polisher/probe.log
 BEFORE=$(wc -l < "$LOG" 2>/dev/null || echo 0)

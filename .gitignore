@@ -7,3 +7,6 @@ xcuserdata/
 External/
 # M6: prebuilt llama.cpp XCFramework (built once via Scripts/build-llama-xcframework.sh)
 Frameworks/
+# Local from-source llama.cpp build tree (Scripts/build-llama-xcframework.sh --from-source).
+# Build output only — ~1GB, must never be committed.
+Vendor/
