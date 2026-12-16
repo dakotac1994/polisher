@@ -18,7 +18,7 @@ jobs:
     # suite there. macos-15 defaults to Xcode 16.4 (Swift 6.2).
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name }}
 
