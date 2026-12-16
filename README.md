@@ -1,16 +1,55 @@
 # Polisher
 
-A **personal, local-first** macOS writing assistant in the Refine class:
-grammar/fluency suggestions inside the apps you already write in, with all
-processing on your own Mac. No account, no licensing, no telemetry.
+A **local-first** macOS writing assistant: grammar and fluency suggestions
+inside the apps you already write in, with all processing on your own Mac.
+No account, no licensing, no telemetry, and your text never leaves the machine.
 
-> **Status: M4 — Polish (v1.0).** Phase 0 (AX spike) verified on a
-> real Mac; Milestone 0 shipped the eval corpus + harness and the engine
-> decision (Gemma 4 via llama.cpp). M1 added the Floating Editor, M2 added
-> Fix in Place (⌘⇧F) with zero-download local-model discovery, M3 added
-> inline suggestions (⌘⇧I) with a suggestion card (⌘⇧J). This build adds
-> the v1.0 polish: dictionary, per-app instructions, explain-on-demand,
-> local-only stats, first-run onboarding, and the app-compat matrix.
+- **Floating Editor** (⌘⇧E): check or rewrite selected text from any app, then paste it back.
+- **Fix in Place** (⌘⇧F): correct a selection right where it sits, with safety checks before and after writing.
+- **Inline suggestions** (⌘⇧I, card on ⌘⇧J): wavy underlines and a suggestion card in apps that support Accessibility.
+- **Engines**: embedded llama.cpp (Metal) running a local Gemma 4 model, a local
+  OpenAI-compatible server (llama-server, Ollama, LM Studio), or Apple Foundation Models on macOS 26.
+
+> **Status:** usable and actively developed. The latest release is
+> [v1.2.0](https://github.com/dakotac1994/polisher/releases/latest), which runs the
+> llama.cpp engine inside the app (no separate server). Builds are ad-hoc or
+> self-signed, not notarized. App support varies; see
+> [docs/app-compat-matrix.md](docs/app-compat-matrix.md).
+
+## Requirements
+
+- macOS 14 or later (Apple Foundation Models engine needs macOS 26 with Apple Intelligence enabled)
+- Apple Silicon recommended for the embedded Metal engine
+- To build from source: Xcode 16 or later (Swift 6; the test suite uses swift-testing)
+- A local model: a Gemma 4 GGUF already in `~/.cache/huggingface/hub`, or a running
+  local server. Polisher never downloads a model for you.
+
+## Install
+
+Download `Polisher.dmg` or `Polisher.app.zip` from
+[Releases](https://github.com/dakotac1994/polisher/releases). On first launch,
+right-click the app and choose **Open**, then grant **Accessibility** in
+System Settings → Privacy & Security → Accessibility.
+
+## Build from source
+
+```bash
+git clone https://github.com/dakotac1994/polisher.git
+cd polisher
+swift build                 # SwiftPM fetches the pinned llama.cpp XCFramework itself
+bash Tools/test.sh          # unit tests
+./Scripts/bundle.sh         # release build -> build/Polisher.app (+ zip)
+open build/Polisher.app
+```
+
+To link a llama.cpp built from source instead of the pinned prebuilt release, run
+`./Scripts/build-llama-xcframework.sh --from-source` and build with
+`POLISHER_LLAMA_LOCAL=1` (details in `Package.swift` and
+[docs/m6-embedded-llamacpp-plan.md](docs/m6-embedded-llamacpp-plan.md)).
+
+## License
+
+[MIT](LICENSE). Contributions are welcome via pull request.
 
 ## Inline suggestions (new in v0.4)
 
