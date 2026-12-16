@@ -119,9 +119,7 @@ same protocol.
 The probe that answers, per host app: can we read its text, get selection
 bounds, and write a correction back safely?
 
-Working name: Polisher. Plan: `../refine-clone-plan/PLAN.md` (in the Muse
-workspace; key decisions — personal tool, local-first, Swift native — are
-baked into this repo).
+Key design decisions: local-first, Swift native, no cloud calls.
 
 ## Run the spike
 
@@ -175,5 +173,5 @@ docs/                   test checklist + app-compat matrix
 .github/workflows/      macos-14 CI: build, test, bundle, upload artifact
 ```
 
-Private repo, personal tool. macOS-only code, so CI on `macos-14` is the
-build check — nothing here compiles on Linux.
+macOS-only code, so CI on macOS runners is the build check; nothing here
+compiles on Linux. Issues and pull requests are welcome.
