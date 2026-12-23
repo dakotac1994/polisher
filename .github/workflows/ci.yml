@@ -58,7 +58,7 @@ jobs:
           ./Scripts/bundle.sh
 
       - name: Upload app bundle
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: Polisher-app
           path: build/Polisher.app.zip
